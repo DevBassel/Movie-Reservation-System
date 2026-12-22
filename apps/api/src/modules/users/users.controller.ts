@@ -1,0 +1,62 @@
+import {
+  Controller,
+  Get,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  UseGuards,
+  Req,
+  ParseUUIDPipe,
+  Query,
+} from '@nestjs/common';
+import { UsersService } from './users.service';
+import { UpdateUserDto } from './dto/update-user.dto';
+import { RoleGuard } from '../auth/guards/role.guard';
+import { SetRoles } from 'src/modules/auth/decorators/role.decorator';
+import { RoleType } from '../auth/enums/roleType.enum';
+import type { AuthRequest } from 'src/modules/auth/interfaces/auth-request.interface';
+import { SetAdminType } from './types/set-admin.type';
+
+@Controller('users')
+@UseGuards(RoleGuard)
+export class UsersController {
+  constructor(private readonly usersService: UsersService) {}
+
+  @Get()
+  @SetRoles(RoleType.SUPER_ADMIN)
+  findAll() {
+    return this.usersService.findAll();
+  }
+
+  @Get('profile')
+  getProfile(@Req() req: AuthRequest) {
+    return this.usersService.findOne({ id: req.user.id });
+  }
+
+  @Get('profile/:id')
+  @SetRoles(RoleType.SUPER_ADMIN)
+  findOne(@Param('id') id: string) {
+    return this.usersService.findOne({ id });
+  }
+
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
+    return this.usersService.update(id, updateUserDto);
+  }
+
+  @Patch(':id/admin')
+  @SetRoles(RoleType.SUPER_ADMIN)
+  setAdmin(
+    @Param('id', ParseUUIDPipe) userId: string,
+    @Query('type') type: SetAdminType,
+  ) {
+    return this.usersService.setAdmin(userId, type);
+  }
+
+  @Delete(':id')
+  @SetRoles(RoleType.SUPER_ADMIN)
+  remove(@Param('id') id: string) {
+    return this.usersService.remove(id);
+  }
+}

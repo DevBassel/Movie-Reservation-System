@@ -1,0 +1,84 @@
+import { randomUUID } from 'crypto';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  DeleteObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import sharp from 'sharp';
+import { IENV, IR2 } from '../config/env.interface';
+import type { BufferedUpload } from './interfaces/buffered-upload.interface';
+
+export interface R2UploadResult {
+  name: string;
+  url: string;
+  format: string;
+}
+
+@Injectable()
+export class R2Service {
+  private readonly logger = new Logger(R2Service.name);
+  private readonly client: S3Client;
+  private readonly config: IR2;
+
+  constructor(config: ConfigService<IENV>) {
+    this.config = config.getOrThrow<IR2>('r2');
+    this.client = new S3Client({
+      region: 'auto',
+      endpoint: `https://${this.config.accountId}.r2.cloudflarestorage.com`,
+      credentials: {
+        accessKeyId: this.config.accessKeyId,
+        secretAccessKey: this.config.secretAccessKey,
+      },
+    });
+  }
+
+  async uploadFile(file: BufferedUpload): Promise<R2UploadResult> {
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('uploaded file cannot be empty');
+    }
+
+    const isImage = file.mimetype?.startsWith('image/');
+    const body = isImage
+      ? await sharp(file.buffer).resize(1000).webp({ quality: 80 }).toBuffer()
+      : file.buffer;
+    const contentType = isImage ? 'image/webp' : file.mimetype;
+    const fileName = `movies-posters/${randomUUID()}__${new Date().toISOString()}`;
+
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.config.bucket,
+        Key: fileName,
+        Body: body,
+        ContentType: contentType,
+        CacheControl: 'public, max-age=31536000, immutable',
+      }),
+    );
+
+    return {
+      name: fileName,
+      url: `${this.config.publicUrl.replace(/\/+$/, '')}/${fileName}`,
+      format: file.mimetype,
+    };
+  }
+
+  async deleteFile(fileName: string): Promise<boolean> {
+    try {
+      await this.client.send(
+        new DeleteObjectCommand({
+          Bucket: this.config.bucket,
+          Key: fileName,
+        }),
+      );
+      this.logger.log(`Deleted R2 object ${fileName}`);
+      return true;
+    } catch (error) {
+      this.logger.error(
+        `Failed to delete R2 object ${fileName}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      return false;
+    }
+  }
+}

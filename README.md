@@ -1,94 +1,36 @@
-## [Movie Reservation System (nestjs)](https://roadmap.sh/projects/movie-reservation-system)
+# Movie Reservation System
 
-#### Build a system that allows users to reserve movie tickets.
+pnpm + Turborepo workspace for the Movie Reservation System.
 
-#
+## Workspace layout
 
-# Tech Stack
+| Path | Package | Description |
+| --- | --- | --- |
+| [apps/api](apps/api/README.md) | `movie_reservation_api` | NestJS REST API (PostgreSQL/TypeORM, Stripe, Cloudflare R2, email, scheduling) |
+| `packages/` | — | Reserved for shared packages |
 
-- Nodejs
-- TypeSript
-- Nestjs
-- Postgresql
-- Stripe (payment gateway)
+Agent guidance: [AGENTS.md](AGENTS.md) (workspace) and [apps/api/AGENTS.md](apps/api/AGENTS.md) (API details).
 
-##
+## Commands
 
-# Features
-
-- [x] User Authentication and Authorization
-  - login
-  - register
-  - JWT Authorization
-- [x] Roles (super-admin, admin, user)
-  - super-admin can up user to admin And vice versa
-- [x] Movie Management
-
-  - super-admin and admin can create, update and delete movies
-  - Movies are categorized by genre.
-  - user can filter movies by ( name, category, showTime and between tow dates)
-  - pagination response for optimization
-
-- [x] Firebase integration
-  - to uploade movies poster as (image or video)
-- [x] Reservation Management
-
-  - user can create order for an movie and payment
-  - after payment success user resevied and email with tikck details
-  - user can cacele reservat movie and refund mony
-
-- [x] Scheduling
-  - An hour before the movie is shown, an email is sent to users to remind them of the show time.efore
-- [x] Emails Notifications
-  - send emails to user (create order, payment success, refund order and movie show time)
-- [x] Integtation Testing (jest)
-  - created a test for all service and controllers in app
-
-## How To Install
+Install from the repository root (single `pnpm-lock.yaml`; do not add per-app lockfiles):
 
 ```bash
-> npm i -g pnpm
-> pnpm install
+pnpm install
+pnpm dev            # turbo run dev (all apps)
+pnpm build          # turbo run build
+pnpm lint           # turbo run lint
+pnpm typecheck      # turbo run typecheck
+pnpm test           # turbo run test
 ```
 
-## Run App (in dev env)
+Or run API tasks directly:
 
 ```bash
-> pnpm start:dev
+pnpm --filter movie_reservation_api start:dev
+pnpm --filter movie_reservation_api test
+pnpm --filter movie_reservation_api test:e2e
+pnpm --filter movie_reservation_api stripe
 ```
 
-## Run App (in dev production)
-
-```bash
-> pnpm build
-> pnpm start:prod
-```
-
-# Env file
-
-```js
-// APP
-PORT: number;
-JWT_KEY: string;
-NODE_ENV: 'test' | 'dev' | 'prod';
-HOST: string;
-// DB
-DB_NAME: string;
-DB_HOST: string;
-DB_PORT: number;
-DB_USERNAME: string;
-DB_PASSWORD: string;
-// payment
-STRIPE_SK: string;
-STRIPE_PK: string;
-STRIPE_WEBHOOK_SK: string;
-// email smtp
-EMAIL_USER: string;
-EMAIL_SK: string;
-```
-
-#
-
-#### With thanks and appreciation to [roadmap.sh](https://roadmap.sh/)
-
-## [Project Page](https://roadmap.sh/projects/movie-reservation-system)
+See [apps/api/README.md](apps/api/README.md) for features, environment variables and API-specific setup.
