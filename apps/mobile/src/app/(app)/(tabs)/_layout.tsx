@@ -1,8 +1,16 @@
 import { Tabs } from 'expo-router';
-import { Clapperboard, House, Ticket, UserRound, type LucideIcon } from 'lucide-react-native';
+import {
+  Clapperboard,
+  House,
+  LogIn,
+  Ticket,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { useUniwind } from 'uniwind';
 
 import { Icon } from '@/components/ui/icon';
+import { useAuth } from '@/hooks/use-auth';
 import { THEME } from '@/lib/theme';
 
 function tabIcon(IconComponent: LucideIcon) {
@@ -18,6 +26,7 @@ function tabIcon(IconComponent: LucideIcon) {
 }
 
 export default function TabsLayout() {
+  const { isAuthenticated } = useAuth();
   const { theme } = useUniwind();
   const colors = THEME[theme === 'dark' ? 'dark' : 'light'];
 
@@ -42,10 +51,21 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="join"
+        options={{
+          title: 'Join',
+          tabBarIcon: tabIcon(LogIn),
+          href: isAuthenticated ? null : '/sign-in',
+        }}
+      />
+      <Tabs.Screen name="sign-in" options={{ href: null }} />
+      <Tabs.Screen name="sign-up" options={{ href: null }} />
+      <Tabs.Screen
         name="movies"
         options={{
           title: 'Movies',
           tabBarIcon: tabIcon(Clapperboard),
+          href: isAuthenticated ? undefined : null,
         }}
       />
       <Tabs.Screen
@@ -53,6 +73,7 @@ export default function TabsLayout() {
         options={{
           title: 'Tickets',
           tabBarIcon: tabIcon(Ticket),
+          href: isAuthenticated ? undefined : null,
         }}
       />
       <Tabs.Screen
@@ -60,6 +81,7 @@ export default function TabsLayout() {
         options={{
           title: 'Profile',
           tabBarIcon: tabIcon(UserRound),
+          href: isAuthenticated ? undefined : null,
         }}
       />
     </Tabs>

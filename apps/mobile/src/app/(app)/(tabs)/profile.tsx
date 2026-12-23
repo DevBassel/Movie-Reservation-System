@@ -1,3 +1,4 @@
+import { Redirect, useRouter } from 'expo-router';
 import { LogOut, UserRound } from 'lucide-react-native';
 import { View } from 'react-native';
 
@@ -9,7 +10,17 @@ import { Text } from '@/components/ui/text';
 import { useAuth } from '@/hooks/use-auth';
 
 export default function ProfileScreen() {
-  const { user, logout } = useAuth();
+  const { user, logout, isAuthenticated } = useAuth();
+  const router = useRouter();
+
+  if (!isAuthenticated) {
+    return <Redirect href="/" />;
+  }
+
+  const handleSignOut = async () => {
+    await logout();
+    router.replace('/');
+  };
 
   return (
     <Screen>
@@ -31,7 +42,7 @@ export default function ProfileScreen() {
           <CardDescription>{user?.email ?? 'Movie Reservation member'}</CardDescription>
         </CardHeader>
         <CardContent>
-          <Button variant="outline" onPress={() => void logout()}>
+          <Button variant="outline" onPress={() => void handleSignOut()}>
             <Icon as={LogOut} />
             <Text>Sign out</Text>
           </Button>

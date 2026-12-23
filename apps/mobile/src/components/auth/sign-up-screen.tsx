@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { ArrowRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -14,7 +14,7 @@ import { Text } from '@/components/ui/text';
 import { useAuth } from '@/hooks/use-auth';
 
 export function SignUpScreen() {
-  const { register } = useAuth();
+  const { isAuthenticated, register } = useAuth();
   const router = useRouter();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -23,6 +23,10 @@ export function SignUpScreen() {
   const [errors, setErrors] = useState<SignupErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  if (isAuthenticated) {
+    return <Redirect href="/" />;
+  }
 
   const navigateToSignIn = () => {
     if (router.canGoBack()) {

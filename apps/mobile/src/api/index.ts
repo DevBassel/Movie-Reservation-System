@@ -1,4 +1,5 @@
 export { authApi } from './auth.api';
+export { moviesApi, type MoviesQuery } from './movies.api';
 export {
   apiClient,
   setUnauthorizedHandler,

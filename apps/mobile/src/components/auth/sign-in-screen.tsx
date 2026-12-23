@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowRight, CircleCheck } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -14,7 +14,7 @@ import { Text } from '@/components/ui/text';
 import { useAuth } from '@/hooks/use-auth';
 
 export function SignInScreen() {
-  const { login } = useAuth();
+  const { isAuthenticated, login } = useAuth();
   const router = useRouter();
   const params = useLocalSearchParams<{ email?: string; registered?: string }>();
   const paramEmail = typeof params.email === 'string' ? params.email : '';
@@ -34,6 +34,10 @@ export function SignInScreen() {
   }
 
   const showRegisteredNotice = params.registered === '1';
+
+  if (isAuthenticated) {
+    return <Redirect href="/" />;
+  }
 
   const clearFieldError = (field: keyof LoginErrors) => {
     setFormError(null);
