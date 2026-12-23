@@ -83,6 +83,7 @@ export async function RootTestingModule(): Promise<TestingModule> {
         provide: R2Service,
         useValue: {
           uploadFile: jest.fn(),
+          uploadBuffer: jest.fn(),
           deleteFile: jest.fn(),
         },
       },

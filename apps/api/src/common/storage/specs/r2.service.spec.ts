@@ -4,7 +4,6 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
-import sharp from 'sharp';
 import { IENV, IR2 } from '../../config/env.interface';
 import { R2Service } from '../r2.service';
 import type { BufferedUpload } from '../interfaces/buffered-upload.interface';
@@ -24,14 +23,6 @@ jest.mock('@aws-sdk/client-s3', () => {
     })),
   };
 });
-
-jest.mock('sharp', () =>
-  jest.fn(() => ({
-    resize: jest.fn().mockReturnThis(),
-    webp: jest.fn().mockReturnThis(),
-    toBuffer: jest.fn().mockResolvedValue(Buffer.from('optimized-image')),
-  })),
-);
 
 const r2Config: IR2 = {
   accountId: 'test-account-id',
@@ -61,7 +52,6 @@ const file = (mimetype: string, buffer: Buffer): BufferedUpload => ({
 describe('R2Service', () => {
   beforeEach(() => {
     mockSend.mockReset();
-    (sharp as unknown as jest.Mock).mockClear();
     (S3Client as unknown as jest.Mock).mockClear();
   });
 
@@ -98,7 +88,6 @@ describe('R2Service', () => {
       }),
     );
     expect(command.input.Key).toMatch(/^movies-posters\//);
-    expect(sharp).not.toHaveBeenCalled();
     expect(result).toEqual({
       name: command.input.Key,
       url: `https://pub-test.r2.dev/${command.input.Key}`,
@@ -106,7 +95,7 @@ describe('R2Service', () => {
     });
   });
 
-  it('optimizes images to webp before upload', async () => {
+  it('uploads images as-is', async () => {
     const service = buildService();
     mockSend.mockResolvedValue({});
 
@@ -115,10 +104,30 @@ describe('R2Service', () => {
     );
 
     const command = mockSend.mock.calls[0][0] as PutObjectCommand;
-    expect(sharp).toHaveBeenCalledWith(Buffer.from('image-data'));
-    expect(command.input.Body).toEqual(Buffer.from('optimized-image'));
-    expect(command.input.ContentType).toBe('image/webp');
+    expect(command.input.Body).toEqual(Buffer.from('image-data'));
+    expect(command.input.ContentType).toBe('image/png');
     expect(result.format).toBe('image/png');
+  });
+
+  it('uploads a buffer with a custom content type and key prefix', async () => {
+    const service = buildService();
+    mockSend.mockResolvedValue({});
+
+    const result = await service.uploadBuffer(
+      Buffer.from('low-image'),
+      'image/webp',
+      'movies-posters/low',
+    );
+
+    const command = mockSend.mock.calls[0][0] as PutObjectCommand;
+    expect(command.input.Body).toEqual(Buffer.from('low-image'));
+    expect(command.input.ContentType).toBe('image/webp');
+    expect(command.input.Key).toMatch(/^movies-posters\/low\//);
+    expect(result).toEqual({
+      name: command.input.Key,
+      url: `https://pub-test.r2.dev/${command.input.Key}`,
+      format: 'image/webp',
+    });
   });
 
   it('rejects empty files', async () => {

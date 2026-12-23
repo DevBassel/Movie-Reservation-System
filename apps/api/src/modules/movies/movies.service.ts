@@ -52,6 +52,7 @@ export class MoviesService {
         'category.name',
         'poster.id',
         'poster.url',
+        'poster.lowUrl',
       ]);
 
     filter.category &&
@@ -107,6 +108,7 @@ export class MoviesService {
         'category.name',
         'poster.id',
         'poster.url',
+        'poster.lowUrl',
         'poster.cloudId',
         'poster.format',
       ])

@@ -13,4 +13,10 @@ export class Media {
 
   @Column()
   format: string;
+
+  @Column({ nullable: true })
+  lowUrl: string;
+
+  @Column({ nullable: true })
+  lowCloudId: string;
 }

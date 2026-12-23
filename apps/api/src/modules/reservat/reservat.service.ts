@@ -64,6 +64,7 @@ export class ReservatService {
         'movie.title',
         'movie.showtime',
         'poster.url',
+        'poster.lowUrl',
       ]);
 
     return Q.getMany();
@@ -90,6 +91,7 @@ export class ReservatService {
         'movie.title',
         'movie.showtime',
         'poster.url',
+        'poster.lowUrl',
       ]);
 
     return Q.getMany();
@@ -117,6 +119,7 @@ export class ReservatService {
         'movie.reservs',
         'poster.id',
         'poster.url',
+        'poster.lowUrl',
       ])
       .getOne();
 

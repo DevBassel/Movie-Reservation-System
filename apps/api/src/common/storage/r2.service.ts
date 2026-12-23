@@ -6,7 +6,6 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
-import sharp from 'sharp';
 import { IENV, IR2 } from '../config/env.interface';
 import type { BufferedUpload } from './interfaces/buffered-upload.interface';
 
@@ -34,23 +33,22 @@ export class R2Service {
     });
   }
 
-  async uploadFile(file: BufferedUpload): Promise<R2UploadResult> {
-    if (!file?.buffer?.length) {
+  async uploadBuffer(
+    buffer: Buffer,
+    contentType: string,
+    keyPrefix = 'movies-posters',
+  ): Promise<R2UploadResult> {
+    if (!buffer?.length) {
       throw new BadRequestException('uploaded file cannot be empty');
     }
 
-    const isImage = file.mimetype?.startsWith('image/');
-    const body = isImage
-      ? await sharp(file.buffer).resize(1000).webp({ quality: 80 }).toBuffer()
-      : file.buffer;
-    const contentType = isImage ? 'image/webp' : file.mimetype;
-    const fileName = `movies-posters/${randomUUID()}__${new Date().toISOString()}`;
+    const fileName = `${keyPrefix}/${randomUUID()}__${new Date().toISOString()}`;
 
     await this.client.send(
       new PutObjectCommand({
         Bucket: this.config.bucket,
         Key: fileName,
-        Body: body,
+        Body: buffer,
         ContentType: contentType,
         CacheControl: 'public, max-age=31536000, immutable',
       }),
@@ -59,8 +57,16 @@ export class R2Service {
     return {
       name: fileName,
       url: `${this.config.publicUrl.replace(/\/+$/, '')}/${fileName}`,
-      format: file.mimetype,
+      format: contentType,
     };
+  }
+
+  async uploadFile(file: BufferedUpload): Promise<R2UploadResult> {
+    if (!file?.buffer?.length) {
+      throw new BadRequestException('uploaded file cannot be empty');
+    }
+
+    return this.uploadBuffer(file.buffer, file.mimetype);
   }
 
   async deleteFile(fileName: string): Promise<boolean> {
