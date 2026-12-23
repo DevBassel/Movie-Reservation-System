@@ -21,7 +21,7 @@ export class CategoryController {
   constructor(private readonly categoryService: CategoryService) {}
 
   @Post()
-  @SetRoles(RoleType.ADMIN, RoleType.SUPER_ADMIN)
+  @SetRoles(RoleType.ADMIN)
   create(@Body() createCategoryDto: CreateCategoryDto) {
     return this.categoryService.create(createCategoryDto);
   }
@@ -37,7 +37,7 @@ export class CategoryController {
   }
 
   @Patch(':id')
-  @SetRoles(RoleType.ADMIN, RoleType.SUPER_ADMIN)
+  @SetRoles(RoleType.ADMIN)
   update(
     @Param('id') id: string,
     @Body() updateCategoryDto: UpdateCategoryDto,
@@ -46,7 +46,7 @@ export class CategoryController {
   }
 
   @Delete(':id')
-  @SetRoles(RoleType.ADMIN, RoleType.SUPER_ADMIN)
+  @SetRoles(RoleType.ADMIN)
   remove(@Param('id') id: string) {
     return this.categoryService.remove(id);
   }

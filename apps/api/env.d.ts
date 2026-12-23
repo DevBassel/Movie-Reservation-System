@@ -20,8 +20,11 @@ declare global {
       STRIPE_PK: string;
       STRIPE_WEBHOOK_SK: string;
       // email smtp
-      EMAIL_USER: string;
-      EMAIL_SK: string;
+      SMTP_HOST: string;
+      SMTP_PORT: string;
+      SMTP_SECURE?: 'true' | 'false';
+      SMTP_USER?: string;
+      SMTP_PASSWORD?: string;
       // cloudflare r2
       R2_ACCOUNT_ID: string;
       R2_ACCESS_KEY_ID: string;

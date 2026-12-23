@@ -1,4 +1,5 @@
 import { TokenService } from '@nestjs/authentication';
+import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { AuthController } from 'src/modules/auth/auth.controller';
@@ -18,6 +19,7 @@ import { OrderController } from 'src/modules/order/order.controller';
 import { OrderService } from 'src/modules/order/order.service';
 import { PaymentController } from 'src/modules/payment/payment.controller';
 import { PaymentService } from 'src/modules/payment/payment.service';
+import { PAYMENT_GATEWAY } from 'src/modules/payment/interfaces/payment-gateway.interface';
 import { Reservat } from 'src/modules/reservat/entities/reservat.entity';
 import { ReservatController } from 'src/modules/reservat/reservat.controller';
 import { ReservatService } from 'src/modules/reservat/reservat.service';
@@ -48,6 +50,31 @@ export async function RootTestingModule(): Promise<TestingModule> {
       OrderService,
       MediaService,
       PaymentService,
+      {
+        provide: PAYMENT_GATEWAY,
+        useValue: {
+          createPaymentIntent: jest.fn(),
+          retrievePaymentIntent: jest.fn(),
+          cancelPaymentIntent: jest.fn(),
+          refundPayment: jest.fn(),
+          constructWebhookEvent: jest.fn(),
+        },
+      },
+      {
+        provide: ConfigService,
+        useValue: {
+          getOrThrow: (key: string) =>
+            key === 'email'
+              ? {
+                  host: 'smtp.example.com',
+                  port: 587,
+                  secure: false,
+                  user: 'dev@example.com',
+                  password: 'app-password',
+                }
+              : undefined,
+        },
+      },
       MoviesService,
       ReservatService,
       EmailsService,

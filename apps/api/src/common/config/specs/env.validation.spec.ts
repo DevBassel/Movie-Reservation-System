@@ -13,8 +13,11 @@ const baseEnv = (): Record<string, unknown> => ({
   STRIPE_SK: 'sk_test_123',
   STRIPE_PK: 'pk_test_123',
   STRIPE_WEBHOOK_SK: 'whsec_123',
-  EMAIL_USER: 'dev@example.com',
-  EMAIL_SK: 'app-password',
+  SMTP_HOST: 'smtp.example.com',
+  SMTP_PORT: '587',
+  SMTP_SECURE: 'false',
+  SMTP_USER: 'dev@example.com',
+  SMTP_PASSWORD: 'app-password',
   R2_ACCOUNT_ID: 'test-account-id',
   R2_ACCESS_KEY_ID: 'test-access-key-id',
   R2_SECRET_ACCESS_KEY: 'test-secret-access-key',
@@ -29,7 +32,8 @@ describe('validateEnv', () => {
     expect(env.NODE_ENV).toBe('dev');
     expect(env.PORT).toBe(3000);
     expect(env.DB_PORT).toBe(5432);
-    expect(env.EMAIL_USER).toBe('dev@example.com');
+    expect(env.SMTP_PORT).toBe(587);
+    expect(env.SMTP_USER).toBe('dev@example.com');
   });
 
   it('allows optional PORT and HOST', () => {
@@ -59,14 +63,18 @@ describe('validateEnv', () => {
       NODE_ENV: 'staging',
       PORT: 'not-a-port',
       DB_PORT: '70000',
-      EMAIL_USER: 'not-an-email',
+      SMTP_PORT: 'not-a-port',
+      SMTP_SECURE: 'maybe',
+      SMTP_USER: 'not-an-email',
       R2_PUBLIC_URL: 'not-a-url',
     };
 
     expect(() => validateEnv(config)).toThrow(/NODE_ENV/);
     expect(() => validateEnv(config)).toThrow(/PORT/);
     expect(() => validateEnv(config)).toThrow(/DB_PORT/);
-    expect(() => validateEnv(config)).toThrow(/EMAIL_USER/);
+    expect(() => validateEnv(config)).toThrow(/SMTP_PORT/);
+    expect(() => validateEnv(config)).toThrow(/SMTP_SECURE/);
+    expect(() => validateEnv(config)).toThrow(/SMTP_USER/);
     expect(() => validateEnv(config)).toThrow(/R2_PUBLIC_URL/);
   });
 });

@@ -16,11 +16,11 @@
   - login
   - register
   - JWT Authorization
-- [x] Roles (super-admin, admin, user)
-  - super-admin can up user to admin And vice versa
+- [x] Roles (admin, user)
+  - admin can up user to admin And vice versa
 - [x] Movie Management
 
-  - super-admin and admin can create, update and delete movies
+  - admin can create, update and delete movies
   - Movies are categorized by genre.
   - user can filter movies by ( name, category, showTime and between tow dates)
   - pagination response for optimization
@@ -111,8 +111,11 @@ STRIPE_SK: string;
 STRIPE_PK: string;
 STRIPE_WEBHOOK_SK: string;
 // email smtp
-EMAIL_USER: string;
-EMAIL_SK: string;
+SMTP_HOST: string;
+SMTP_PORT: number;
+SMTP_SECURE?: 'true' | 'false';
+SMTP_USER?: string;
+SMTP_PASSWORD?: string;
 // cloudflare r2
 R2_ACCOUNT_ID: string;
 R2_ACCESS_KEY_ID: string;

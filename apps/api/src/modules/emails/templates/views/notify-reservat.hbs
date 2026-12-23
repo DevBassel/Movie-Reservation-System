@@ -1,0 +1,29 @@
+<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#fbbf24;">Showtime reminder</p>
+<h1 style="margin:0 0 12px;font-size:28px;line-height:36px;font-weight:700;color:#f9fafb;">Get ready, {{userName}}</h1>
+<p style="margin:0 0 24px;font-size:15px;line-height:24px;color:#9ca3af;">
+  <strong style="color:#f3f4f6;">{{movieTitle}}</strong> starts soon. Here are your reservation details for the show.
+</p>
+{{#if posterUrl}}
+<img src="{{posterUrl}}" alt="{{movieTitle}}" width="100%" style="display:block;width:100%;max-width:240px;height:auto;border-radius:12px;border:1px solid #1f2937;margin:0 auto 24px;" />
+{{/if}}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;background-color:#0b1220;border:1px solid #1f2937;border-radius:12px;">
+  <tr>
+    <td style="padding:14px 18px;font-size:12px;letter-spacing:0.5px;text-transform:uppercase;color:#6b7280;white-space:nowrap;vertical-align:top;">Movie</td>
+    <td style="padding:14px 18px;font-size:14px;line-height:20px;color:#f3f4f6;text-align:right;word-break:break-word;">{{movieTitle}}</td>
+  </tr>
+  <tr>
+    <td style="padding:14px 18px;border-top:1px solid #1f2937;font-size:12px;letter-spacing:0.5px;text-transform:uppercase;color:#6b7280;white-space:nowrap;vertical-align:top;">Showtime</td>
+    <td style="padding:14px 18px;border-top:1px solid #1f2937;font-size:14px;line-height:20px;color:#f3f4f6;text-align:right;word-break:break-word;">{{formatDateTime showtime}}</td>
+  </tr>
+  <tr>
+    <td style="padding:14px 18px;border-top:1px solid #1f2937;font-size:12px;letter-spacing:0.5px;text-transform:uppercase;color:#6b7280;white-space:nowrap;vertical-align:top;">Seats</td>
+    <td style="padding:14px 18px;border-top:1px solid #1f2937;font-size:14px;line-height:20px;color:#f3f4f6;text-align:right;word-break:break-word;">{{seats}}</td>
+  </tr>
+  <tr>
+    <td style="padding:14px 18px;border-top:1px solid #1f2937;font-size:12px;letter-spacing:0.5px;text-transform:uppercase;color:#6b7280;white-space:nowrap;vertical-align:top;">Reservation ID</td>
+    <td style="padding:14px 18px;border-top:1px solid #1f2937;font-size:14px;line-height:20px;color:#f3f4f6;text-align:right;word-break:break-word;"><span style="font-family:monospace;color:#fbbf24;">{{reservationId}}</span></td>
+  </tr>
+</table>
+<div style="margin:24px 0 0;padding:14px 16px;background-color:#0b1220;border-left:3px solid #fbbf24;border-radius:8px;font-size:13px;line-height:20px;color:#9ca3af;">
+  Please arrive a little early so you can settle in before the lights go down.
+</div>

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ReservatService } from '../reservat/reservat.service';
 import schedule from 'node-schedule';
 import { EmailsService } from '../emails/emails.service';
-import { NotifyReservatTemp } from '../emails/templates/notify-reservat.templete';
+import { NotifyReservatTemp } from '../emails/templates';
 
 @Injectable()
 export class SchedulingService {

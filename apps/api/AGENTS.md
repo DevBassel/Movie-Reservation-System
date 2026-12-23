@@ -80,7 +80,7 @@ apps/api/
     modules/
       auth/                              register, login, JWT bearer provider, RoleGuard
         decorators/role.decorator.ts     @SetRoles(...) + ROLE_KEY
-        interfaces/auth-request.interface.ts  AuthRequest (req.user: JwtPayload) + AuthenticationTypes augmentation
+        interfaces/auth-request.interface.ts  AuthenticationTypes augmentation (user: JwtPayload)
         providers/jwt-auth.provider.ts   JwtBearerProvider subclass (re-checks user)
         specs/                           colocated auth tests
       users/                             user CRUD + promote/demote admin
@@ -103,10 +103,10 @@ Module layout convention per feature: `<name>.module.ts`, `<name>.controller.ts`
 
 ### Auth & Roles
 
-- Roles (`src/modules/auth/enums/roleType.enum.ts`): `user`, `admin`, `super-admin`.
+- Roles (`src/modules/auth/enums/roleType.enum.ts`): `user`, `admin`.
 - Auth uses `@nestjs/authentication` (`AuthenticationModule.forRootAsync` in `AppModule` via `ConfigService<IENV>`): default expiry `30d`, override with optional `JWT_EXPIRES_IN`, secret `JWT_KEY` (`allowShortSecret` for short local secrets), `refreshToken: false`. `TokenService.issue` signs the access token; `AuthService.login` returns `{ access_token }`.
 - JWT payload (`JwtPayload`): `{ id, email, name, role }`. `JwtAuth` extends `JwtBearerProvider` and re-checks the user exists via `UsersService.findOne({ id })`; it also accepts older tokens via `claims.id` fallback.
-- Global `AuthenticationGuard` protects routes by default. Mark public routes with `@Public()` (auth controller, payment webhook). Use `@UseGuards(RoleGuard)` with `@SetRoles(RoleType.ADMIN, RoleType.SUPER_ADMIN)` for role checks; `RoleGuard` allows any authenticated user when no `@SetRoles` metadata is present. `request.user` is mirrored by the auth package for `AuthRequest`.
+- Global `AuthenticationGuard` protects routes by default. Mark public routes with `@Public()` (auth controller, payment webhook). Use `@UseGuards(RoleGuard)` with `@SetRoles(RoleType.ADMIN)` for role checks; `RoleGuard` allows any authenticated user when no `@SetRoles` metadata is present. Controllers read the authenticated user with `@CurrentUser() user: JwtPayload` from `@nestjs/authentication`.
 - `UsersService.create` hashes password with bcrypt (cost 10) and sends welcome email. `AuthService.login` verifies the bcrypt hash (returns 401 on bad credentials) and `UsersService.findCredentials` selects the password field only for login.
 - Known quirk: `UsersService.update` does not await `findOne` before saving.
 
@@ -127,7 +127,7 @@ Module layout convention per feature: `<name>.module.ts`, `<name>.controller.ts`
 ### Uploads & Emails
 
 - Posters: `FileInterceptor('poster')` imported from `@nestjs/platform-node`, multer memory storage; upload types use `BufferedUpload` (`src/common/storage/interfaces/buffered-upload.interface.ts`) instead of Express types. `R2Service.uploadFile` (`src/common/storage/r2.service.ts`) resizes images with `sharp` (width 1000, webp quality 80) and uploads to Cloudflare R2 via `@aws-sdk/client-s3` (`PutObjectCommand`), non-image files are uploaded as-is. Returns `{ name (R2 key), url (R2_PUBLIC_URL/key), format }`. `R2Service.deleteFile` uses `DeleteObjectCommand` and returns boolean. Requires `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL` env vars.
-- Request types use `NodeRequest` from `@nestjs/platform-node` (`AuthRequest` is `NodeRequest & { user: JwtPayload }`); Stripe webhook uses `RawBodyRequest<NodeRequest>`.
+- Controllers use `@CurrentUser() user: JwtPayload` from `@nestjs/authentication`; Stripe webhook uses `RawBodyRequest<NodeRequest>` from `@nestjs/platform-node`.
 - `EmailsService.sendEmail({ to, subject, html })` is fire-and-forget (callback logging); `EmailsModule` is `@Global`, so no import needed.
 - Email templates live in `src/modules/emails/templates/` and are plain functions returning HTML.
 
@@ -157,7 +157,7 @@ Defined in `env.d.ts` and README:
 | App | `PORT`, `NODE_ENV` (`test`/`dev`/`prod`), `HOST`, `JWT_KEY`, `JWT_EXPIRES_IN` (optional, default `30d`) |
 | DB | `DB_NAME`, `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` |
 | Stripe | `STRIPE_SK`, `STRIPE_PK`, `STRIPE_WEBHOOK_SK` |
-| Email | `EMAIL_USER`, `EMAIL_SK` |
+| Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` (optional), `SMTP_USER` (optional), `SMTP_PASSWORD` (optional) |
 | R2 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL` (`R2_PUBLIC_URL` validated as URL) |
 
 `PORT`, `HOST` and `JWT_EXPIRES_IN` are optional; all other env vars are required by `src/common/config/env.validation.ts` (class-validator `EnvironmentVariables` schema, validated on `ConfigModule` boot).

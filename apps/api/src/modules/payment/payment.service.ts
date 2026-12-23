@@ -1,130 +1,162 @@
 import {
   BadRequestException,
+  ConflictException,
   forwardRef,
   Inject,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { NodeRequest } from '@nestjs/platform-node';
-import Stripe from 'stripe';
+import type Stripe from 'stripe';
 import { OrderService } from '../order/order.service';
 import { JwtPayload } from '../auth/dto/jwt-payload.dto';
 import { OrderStatus } from '../order/enums/order-status.enum';
 import { ReservatService } from '../reservat/reservat.service';
 import { EmailsService } from '../emails/emails.service';
-import { SucccessPaymentTemp } from '../emails/templates/success-payment.template';
+import { SucccessPaymentTemp } from '../emails/templates';
+import { PAYMENT_GATEWAY } from './interfaces/payment-gateway.interface';
+import type {
+  PaymentGateway,
+  PaymentIntentResult,
+} from './interfaces/payment-gateway.interface';
 
 @Injectable()
 export class PaymentService {
-  private readonly stripe = new Stripe(process.env.STRIPE_SK);
   constructor(
     @Inject(forwardRef(() => OrderService))
     private readonly orderService: OrderService,
     private readonly reservatService: ReservatService,
     private readonly emailsService: EmailsService,
+    @Inject(PAYMENT_GATEWAY)
+    private readonly paymentGateway: PaymentGateway,
   ) {}
 
   async pay(orderId: string, user: JwtPayload) {
     const order = await this.orderService.findOne(orderId, user.id);
     if (order.status === OrderStatus.SUCCESSED)
       throw new BadRequestException('this order already payed');
+    if (order.status === OrderStatus.CANCELED)
+      throw new BadRequestException('this order is canceled');
 
-    const create = await this.stripe.paymentIntents.create({
-      payment_method_types: ['card'],
-      amount: order.total * 100,
-      currency: 'USD',
-      metadata: {
-        orderId,
-        userId: user.id,
-        email: user.email,
+    if (order.paymentId) {
+      const existing = await this.paymentGateway.retrievePaymentIntent(
+        order.paymentId,
+      );
+
+      if (
+        existing.metadata.orderId !== order.id ||
+        existing.metadata.userId !== user.id
+      )
+        throw new BadRequestException('payment does not belong to this order');
+
+      if (existing.status === 'succeeded')
+        throw new BadRequestException('this order already payed');
+      if (existing.status === 'canceled')
+        throw new BadRequestException('this payment is canceled');
+
+      return this.formatPayment(existing);
+    }
+
+    const intent = await this.paymentGateway.createPaymentIntent(
+      {
+        amount: Math.round(order.total * 100),
+        currency: 'usd',
+        metadata: {
+          orderId,
+          userId: user.id,
+          email: user.email,
+        },
       },
-    });
+      `payment-intent-${orderId}`,
+    );
 
-    await this.orderService.update(order.id, { paymentId: create.id });
+    await this.orderService.attachPayment(order.id, intent.id);
 
-    return {
-      paymentId: create.id,
-      amount: create.amount,
-      client_secret: create.client_secret,
-    };
+    return this.formatPayment(intent);
   }
 
   async cancelPayment(paymentId: string) {
-    const refund = await this.stripe.refunds.create({
-      payment_intent: paymentId,
-    });
-    return {
-      status: refund.status,
-      paymentId: refund.payment_intent,
-      amount: refund.amount,
-    };
+    if (!paymentId) throw new BadRequestException('payment id is required');
+
+    const intent = await this.paymentGateway.retrievePaymentIntent(paymentId);
+
+    if (intent.status === 'succeeded')
+      return this.paymentGateway.refundPayment(
+        paymentId,
+        `refund-${paymentId}`,
+      );
+
+    if (intent.status === 'canceled') return null;
+
+    return this.paymentGateway.cancelPaymentIntent(paymentId);
   }
 
   async webhook(req: RawBodyRequest<NodeRequest>, sin: string) {
     let event: Stripe.Event;
     try {
-      event = this.stripe.webhooks.constructEvent(
-        req.rawBody,
-        sin,
-        process.env.STRIPE_WEBHOOK_SK,
-      );
+      event = this.paymentGateway.constructWebhookEvent(req.rawBody, sin);
     } catch (err) {
       console.log(`Webhook signature verification failed.`, err.message);
-      return;
+      throw new BadRequestException('invalid stripe signature');
     }
-    // Handle the event
+
     const dataObject = event.data.object;
+    if (!('metadata' in dataObject)) return;
 
-    if ('metadata' in dataObject) {
-      const metadata = dataObject.metadata;
+    const metadata = dataObject.metadata ?? {};
+    const orderId = metadata.orderId;
+    if (!orderId) return;
 
-      switch (event.type) {
-        case 'payment_intent.canceled':
-          console.log('payment is cnaceled');
-          await this.orderService.update(metadata.orderId, {
-            status: OrderStatus.CANCELED,
-          });
-          break;
+    switch (event.type) {
+      case 'payment_intent.canceled':
+        console.log('payment is cnaceled');
+        await this.ignoreStaleOrderEvent(() =>
+          this.orderService.markCanceled(orderId),
+        );
+        break;
 
-        case 'payment_intent.payment_failed':
-          await this.orderService.update(metadata.orderId, {
-            status: OrderStatus.FAILED,
-          });
-          break;
+      case 'payment_intent.payment_failed':
+        await this.ignoreStaleOrderEvent(() =>
+          this.orderService.markFailed(orderId),
+        );
+        break;
 
-        case 'payment_intent.succeeded':
-          this.successPaymentHandel(metadata);
-          break;
-        default:
-          console.log(`Unhandled event type ${event.type}`);
-      }
+      case 'payment_intent.succeeded':
+        await this.successPaymentHandel(metadata);
+        break;
+      default:
+        console.log(`Unhandled event type ${event.type}`);
     }
   }
 
-  private async successPaymentHandel(metadata: any) {
+  private async successPaymentHandel(metadata: Stripe.Metadata) {
     console.log('payment is succeeded');
-    // get order data
-    const order = await this.orderService.findOne(
-      metadata.orderId,
-      metadata.userID,
-    );
+    const userId = metadata.userId ?? metadata.userID;
+    const order = await this.orderService.findOne(metadata.orderId, userId);
 
-    // create reservat
+    // Stripe retries webhooks; skip if this order was already fulfilled.
+    if (order.status === OrderStatus.SUCCESSED) return;
+    if (order.status === OrderStatus.CANCELED) {
+      if (order.paymentId) await this.cancelPayment(order.paymentId);
+      return;
+    }
+
     const reservat = await this.reservatService.create(
       {
         movieId: order.movieId,
         seats: order.seats,
       },
-      metadata.userId,
+      userId,
     );
 
-    // update order staus
-    await this.orderService.update(metadata.orderId, {
-      status: OrderStatus.SUCCESSED,
-      reservatId: reservat.id,
-    });
+    try {
+      await this.orderService.markSucceeded(order.id, reservat.id);
+    } catch (error) {
+      await this.reservatService.remove(reservat.id, userId);
+      throw error;
+    }
 
-    // send email to user
     this.emailsService.sendEmail({
       to: metadata.email,
       subject: 'success payment',
@@ -134,5 +166,25 @@ export class PaymentService {
         reservat.seats,
       ),
     });
+  }
+
+  private async ignoreStaleOrderEvent(action: () => Promise<void>) {
+    try {
+      await action();
+    } catch (error) {
+      if (
+        !(error instanceof NotFoundException) &&
+        !(error instanceof ConflictException)
+      )
+        throw error;
+    }
+  }
+
+  private formatPayment(intent: PaymentIntentResult) {
+    return {
+      paymentId: intent.id,
+      amount: intent.amount,
+      client_secret: intent.client_secret,
+    };
   }
 }

@@ -19,8 +19,11 @@ describe('ConfigEnv', () => {
       STRIPE_SK: 'sk_test_123',
       STRIPE_PK: 'pk_test_123',
       STRIPE_WEBHOOK_SK: 'whsec_123',
-      EMAIL_USER: 'dev@example.com',
-      EMAIL_SK: 'app-password',
+      SMTP_HOST: 'smtp.example.com',
+      SMTP_PORT: '587',
+      SMTP_SECURE: 'false',
+      SMTP_USER: 'dev@example.com',
+      SMTP_PASSWORD: 'app-password',
       R2_ACCOUNT_ID: 'test-account-id',
       R2_ACCESS_KEY_ID: 'test-access-key-id',
       R2_SECRET_ACCESS_KEY: 'test-secret-access-key',
@@ -58,8 +61,11 @@ describe('ConfigEnv', () => {
       webhookSecret: 'whsec_123',
     });
     expect(config.email).toEqual({
+      host: 'smtp.example.com',
+      port: 587,
+      secure: false,
       user: 'dev@example.com',
-      secret: 'app-password',
+      password: 'app-password',
     });
     expect(config.r2).toEqual({
       accountId: 'test-account-id',

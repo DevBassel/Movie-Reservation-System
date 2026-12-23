@@ -227,6 +227,9 @@ importers:
       dotenv:
         specifier: ^16.4.5
         version: 16.6.1
+      handlebars:
+        specifier: ^4.7.10
+        version: 4.7.10
       morgan:
         specifier: ^1.10.0
         version: 1.12.1(supports-color@8.1.1)

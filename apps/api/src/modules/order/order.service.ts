@@ -10,113 +10,234 @@ import {
 import { CreateOrderDto } from './dto/create-order.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Order } from './entities/order.entity';
-import { Repository } from 'typeorm';
-import { JwtPayload } from '../auth/dto/jwt-payload.dto';
+import { In, Repository } from 'typeorm';
+import type { JwtPayload } from '../auth/dto/jwt-payload.dto';
 import { OrderStatus } from './enums/order-status.enum';
-import { MoviesService } from '../movies/movies.service';
-import { UpdateOrderDto } from './dto/update-order.dto';
 import { PaymentService } from '../payment/payment.service';
 import { ReservatService } from '../reservat/reservat.service';
 import { EmailsService } from '../emails/emails.service';
-import { createOrderTemp } from '../emails/templates/create-order.template';
+import { createOrderTemp } from '../emails/templates';
+import { Movie } from '../movies/entities/movie.entity';
+import { pagination } from 'src/common/pagination/pagination';
+
+const ACTIVE_ORDER_STATUSES = [OrderStatus.PENDING, OrderStatus.SUCCESSED];
+const PAYABLE_ORDER_STATUSES = [OrderStatus.PENDING, OrderStatus.FAILED];
 
 @Injectable()
 export class OrderService {
   constructor(
     @InjectRepository(Order) private readonly orderRepo: Repository<Order>,
-    private readonly movieService: MoviesService,
     @Inject(forwardRef(() => PaymentService))
     private readonly paymentService: PaymentService,
     private readonly reservateService: ReservatService,
     private readonly emailsService: EmailsService,
   ) {}
+
   async create({ movieId, seats }: CreateOrderDto, user: JwtPayload) {
-    const checkOrder = await this.orderRepo.existsBy({
-      movieId,
-      userId: user.id,
-    });
+    const { order, movie } = await this.orderRepo.manager.transaction(
+      async (manager) => {
+        const movieRepo = manager.getRepository(Movie);
+        const orderRepo = manager.getRepository(Order);
 
-    if (checkOrder)
-      throw new ConflictException(
-        'movie has been in order go to complete payment or canceled',
-      );
+        // Serialize all seat-sensitive operations for this movie.
+        const movie = await movieRepo.findOne({
+          where: { id: movieId },
+          relations: ['poster'],
+          lock: { mode: 'pessimistic_write', tables: ['movie'] },
+        });
 
-    const movie = await this.movieService.findOne(movieId);
+        if (!movie) throw new NotFoundException('movie not found');
 
-    // check if movis show time is't time out
-    const currentDate = Date.now();
-    const showtime = movie.showtime.getTime();
-    if (showtime < currentDate) throw new GoneException('rwservat is time out');
+        const existingOrder = await orderRepo.existsBy({
+          userId: user.id,
+          movieId,
+          status: In(ACTIVE_ORDER_STATUSES),
+        });
 
-    const avilableSeats = movie.seats - movie.reservs;
-    if (avilableSeats < seats)
-      throw new BadRequestException(
-        `no more seats, we have a ${movie.seats} seats avilable`,
-      );
+        if (existingOrder)
+          throw new ConflictException(
+            'movie already has an active order; complete payment or cancel it',
+          );
 
-    const order = await this.orderRepo.save({
-      movieId,
-      userId: user.id,
-      total: movie.price * seats,
-      seats,
-      status: OrderStatus.PENDING,
-    });
+        if (new Date(movie.showtime).getTime() <= Date.now())
+          throw new GoneException('reservation time is over');
+
+        const pendingSeatsResult = await orderRepo
+          .createQueryBuilder('o')
+          .select('COALESCE(SUM(o.seats), 0)', 'seats')
+          .where('o.movieId = :movieId', { movieId })
+          .andWhere('o.status = :status', { status: OrderStatus.PENDING })
+          .getRawOne<{ seats: string }>();
+
+        const pendingSeats = Number(pendingSeatsResult?.seats ?? 0);
+        const availableSeats = movie.seats - movie.reservs - pendingSeats;
+        if (availableSeats < seats)
+          throw new BadRequestException(
+            `not enough seats, only ${Math.max(availableSeats, 0)} available`,
+          );
+
+        const createdOrder = await orderRepo.save(
+          orderRepo.create({
+            movieId,
+            userId: user.id,
+            total: movie.price * seats,
+            seats,
+            status: OrderStatus.PENDING,
+          }),
+        );
+
+        return { order: createdOrder, movie };
+      },
+    );
+
     this.emailsService.sendEmail({
       to: user.email,
       subject: 'create order',
       html: createOrderTemp(order.id, movie, user.name),
     });
-    return { msg: 'order is created' };
+
+    return {
+      id: order.id,
+      movieId: order.movieId,
+      seats: order.seats,
+      total: order.total,
+      status: order.status,
+      createdAt: order.createdAt,
+    };
   }
 
-  findAll(user: JwtPayload) {
-    return this.orderRepo.find({
-      where: { userId: user.id },
-      select: [
-        'id',
-        'seats',
-        'total',
-        'status',
-        'reservatId',
-        'movieId',
-        'createdAt',
-        'paymentId',
-      ],
-    });
+  findAll(user: JwtPayload, page: number = 1, limit: number = 10) {
+    const Q = this.orderRepo
+      .createQueryBuilder('ord')
+      .where('ord.userId = :userId', { userId: user.id })
+      .orderBy('ord.createdAt', 'DESC')
+      .select([
+        'ord.id',
+        'ord.seats',
+        'ord.total',
+        'ord.status',
+        'ord.reservatId',
+        'ord.movieId',
+        'ord.createdAt',
+        'ord.updatedAt',
+        'ord.paymentId',
+      ]);
+
+    return pagination(Q, page, limit);
   }
 
-  findOne(id: string, userId: string) {
-    return this.orderRepo.findOne({
-      where: { id, userId },
-      relations: ['movie'],
-      select: [
-        'id',
-        'total',
-        'userId',
-        'status',
-        'seats',
-        'reservatId',
-        'movie',
-        'movieId',
-        'paymentId',
-      ],
-    });
+  async findOne(id: string, userId: string) {
+    if (!userId) throw new NotFoundException('order not found');
+
+    const order = await this.orderRepo
+      .createQueryBuilder('ord')
+      .leftJoinAndSelect('ord.movie', 'movie')
+      .where('ord.id = :id AND ord.userId = :userId', { id, userId })
+      .select([
+        'ord.id',
+        'ord.seats',
+        'ord.total',
+        'ord.status',
+        'ord.reservatId',
+        'ord.movieId',
+        'ord.createdAt',
+        'ord.updatedAt',
+        'ord.paymentId',
+        'movie.id',
+        'movie.title',
+        'movie.discription',
+        'movie.showtime',
+        'movie.seats',
+        'movie.reservs',
+        'movie.price',
+      ])
+      .getOne();
+
+    if (!order) throw new NotFoundException('order not found');
+
+    return order;
   }
 
-  async update(id: string, data: UpdateOrderDto) {
-    const order = await this.orderRepo.findOneBy({ id });
-    await this.orderRepo.save({ ...order, ...data });
-    return { msg: 'order has been updated' };
+  async attachPayment(id: string, paymentId: string) {
+    const result = await this.orderRepo.update(
+      { id, status: In(PAYABLE_ORDER_STATUSES) },
+      { paymentId },
+    );
+
+    if (!result.affected) {
+      const order = await this.assertOrderExists(id);
+      throw new ConflictException(
+        `cannot attach payment to order with status ${order.status}`,
+      );
+    }
+  }
+
+  async markSucceeded(id: string, reservatId: string) {
+    const result = await this.orderRepo.update(
+      { id, status: In(PAYABLE_ORDER_STATUSES) },
+      { status: OrderStatus.SUCCESSED, reservatId },
+    );
+
+    if (!result.affected) {
+      const order = await this.assertOrderExists(id);
+      if (order.status === OrderStatus.SUCCESSED)
+        throw new ConflictException('order already paid');
+      throw new ConflictException(
+        `cannot change order status from ${order.status} to ${OrderStatus.SUCCESSED}`,
+      );
+    }
+  }
+
+  async markFailed(id: string) {
+    const result = await this.orderRepo.update(
+      { id, status: OrderStatus.PENDING },
+      { status: OrderStatus.FAILED },
+    );
+
+    if (!result.affected) {
+      const order = await this.assertOrderExists(id);
+      if (order.status === OrderStatus.FAILED) return;
+      throw new ConflictException(
+        `cannot change order status from ${order.status} to ${OrderStatus.FAILED}`,
+      );
+    }
+  }
+
+  async markCanceled(id: string) {
+    const result = await this.orderRepo.update(
+      { id, status: In([OrderStatus.PENDING, OrderStatus.FAILED]) },
+      { status: OrderStatus.CANCELED },
+    );
+
+    if (!result.affected) {
+      const order = await this.assertOrderExists(id);
+      if (order.status === OrderStatus.CANCELED) return;
+      throw new ConflictException(
+        `cannot change order status from ${order.status} to ${OrderStatus.CANCELED}`,
+      );
+    }
   }
 
   async remove(id: string, user: JwtPayload) {
     const order = await this.findOne(id, user.id);
+
+    if (order.paymentId)
+      await this.paymentService.cancelPayment(order.paymentId);
+
+    if (order.reservatId)
+      await this.reservateService.remove(order.reservatId, user.id);
+
+    await this.orderRepo.delete({ id, userId: user.id });
+
+    return { msg: 'order has been removed' };
+  }
+
+  private async assertOrderExists(id: string) {
+    const order = await this.orderRepo.findOne({
+      where: { id },
+      select: ['id', 'status'],
+    });
     if (!order) throw new NotFoundException('order not found');
-
-    await this.reservateService.remove(order.reservatId, user);
-
-    await this.paymentService.cancelPayment(order.paymentId);
-
-    return this.orderRepo.delete({ id, userId: user.id });
+    return order;
   }
 }

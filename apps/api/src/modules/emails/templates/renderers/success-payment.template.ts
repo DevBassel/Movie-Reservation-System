@@ -1,0 +1,15 @@
+import { renderEmailTemplate } from './email-renderer';
+
+export const SucccessPaymentTemp = (
+  orderId: string,
+  movieId: string,
+  seats: number,
+) =>
+  renderEmailTemplate('success-payment', {
+    title: 'Payment successful',
+    preheader: 'Payment confirmed. Your reservation is ready.',
+    accent: '#10b981',
+    orderId,
+    movieId,
+    seats,
+  });

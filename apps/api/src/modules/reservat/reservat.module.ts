@@ -3,10 +3,9 @@ import { ReservatService } from './reservat.service';
 import { ReservatController } from './reservat.controller';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Reservat } from './entities/reservat.entity';
-import { MoviesModule } from '../movies/movies.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Reservat]), MoviesModule],
+  imports: [TypeOrmModule.forFeature([Reservat])],
   controllers: [ReservatController],
   providers: [ReservatService],
   exports: [ReservatService],

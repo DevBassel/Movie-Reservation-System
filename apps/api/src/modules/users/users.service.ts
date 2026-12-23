@@ -13,7 +13,7 @@ import { hash } from 'bcrypt';
 import { RoleType } from '../auth/enums/roleType.enum';
 import { SetAdminType } from './types/set-admin.type';
 import { EmailsService } from '../emails/emails.service';
-import { JoinUserTemp } from '../emails/templates/join-user.template';
+import { JoinUserTemp } from '../emails/templates';
 
 @Injectable()
 export class UsersService {

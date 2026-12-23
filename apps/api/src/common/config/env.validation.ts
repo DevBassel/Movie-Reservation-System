@@ -74,12 +74,27 @@ export class EnvironmentVariables {
   STRIPE_WEBHOOK_SK: string;
 
   // Email
-  @IsEmail()
-  EMAIL_USER: string;
-
   @IsString()
   @IsNotEmpty()
-  EMAIL_SK: string;
+  SMTP_HOST: string;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(65535)
+  SMTP_PORT: number;
+
+  @IsOptional()
+  @IsIn(['true', 'false'])
+  SMTP_SECURE?: 'true' | 'false';
+
+  @IsOptional()
+  @IsEmail()
+  SMTP_USER?: string;
+
+  @IsOptional()
+  @IsString()
+  SMTP_PASSWORD?: string;
 
   // Cloudflare R2
   @IsString()

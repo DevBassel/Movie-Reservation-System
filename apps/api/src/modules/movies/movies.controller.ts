@@ -29,7 +29,7 @@ export class MoviesController {
   constructor(private readonly moviesService: MoviesService) {}
 
   @Post()
-  @SetRoles(RoleType.ADMIN, RoleType.SUPER_ADMIN)
+  @SetRoles(RoleType.ADMIN)
   @UseInterceptors(FileInterceptor('poster'))
   create(
     @Body() createMovieDto: CreateMovieDto,
@@ -62,21 +62,21 @@ export class MoviesController {
   }
 
   @Patch(':id')
-  @SetRoles(RoleType.ADMIN, RoleType.SUPER_ADMIN)
+  @SetRoles(RoleType.ADMIN)
   @UseInterceptors(FileInterceptor('poster'))
   update(@Param('id') id: string, @Body() updateMovieDto: UpdateMovieDto) {
     return this.moviesService.update(id, updateMovieDto);
   }
 
   @Patch(':id/poster')
-  @SetRoles(RoleType.ADMIN, RoleType.SUPER_ADMIN)
+  @SetRoles(RoleType.ADMIN)
   @UseInterceptors(FileInterceptor('poster'))
   updatePoster(@Param('id') id: string, @UploadedFile() file: BufferedUpload) {
     return this.moviesService.updatePoster(id, file);
   }
 
   @Delete(':id')
-  @SetRoles(RoleType.ADMIN, RoleType.SUPER_ADMIN)
+  @SetRoles(RoleType.ADMIN)
   remove(@Param('id') id: string) {
     return this.moviesService.remove(id);
   }

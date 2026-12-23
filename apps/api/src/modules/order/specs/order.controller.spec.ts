@@ -1,34 +1,57 @@
-import { TestingModule } from '@nestjs/testing';
+import { Test, TestingModule } from '@nestjs/testing';
 import { OrderController } from '../order.controller';
+import { OrderService } from '../order.service';
+import type { JwtPayload } from '../../auth/dto/jwt-payload.dto';
 
-import { RootTestingModule } from 'test/utils/root-test.module.spec';
+const USER: JwtPayload = {
+  id: '6d2fa068-08f4-4c05-9880-6813381e3869',
+  name: 'bassel',
+  email: 'bassel@gmail.com',
+  role: 'user',
+};
 
 describe('OrderController', () => {
   let controller: OrderController;
+  let orderService: any;
 
   beforeEach(async () => {
-    const module: TestingModule = await RootTestingModule();
+    orderService = {
+      create: jest.fn(),
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      remove: jest.fn(),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [OrderController],
+      providers: [{ provide: OrderService, useValue: orderService }],
+    }).compile();
 
     controller = module.get<OrderController>(OrderController);
   });
 
-  it('order controller should be defined', () => {
+  it('controller should be defined', () => {
     expect(controller).toBeDefined();
   });
 
-  it('create order endpoint should be defined', () => {
-    expect(controller.create).toBeDefined();
+  it('create delegates to service', () => {
+    const dto = { movieId: 'movie-id', seats: 2 };
+    controller.create(dto, USER);
+    expect(orderService.create).toHaveBeenCalledWith(dto, USER);
   });
 
-  it('find all order of user endpoint should be defined', () => {
-    expect(controller.findAll).toBeDefined();
+  it('findAll delegates pagination to service', () => {
+    controller.findAll(USER, 2, 15);
+    expect(orderService.findAll).toHaveBeenCalledWith(USER, 2, 15);
   });
 
-  it('find one order of user endpoint should be defined', () => {
-    expect(controller.findOne).toBeDefined();
+  it('findOne delegates to service', () => {
+    controller.findOne('order-id', USER);
+    expect(orderService.findOne).toHaveBeenCalledWith('order-id', USER.id);
   });
 
-  it('cancel order of user endpoint should be defined', () => {
-    expect(controller.remove).toBeDefined();
+  it('remove delegates to service', () => {
+    controller.remove('order-id', USER);
+    expect(orderService.remove).toHaveBeenCalledWith('order-id', USER);
   });
 });

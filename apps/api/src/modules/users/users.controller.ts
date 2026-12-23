@@ -6,16 +6,16 @@ import {
   Param,
   Delete,
   UseGuards,
-  Req,
   ParseUUIDPipe,
   Query,
 } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
 import { UsersService } from './users.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { RoleGuard } from '../auth/guards/role.guard';
 import { SetRoles } from 'src/modules/auth/decorators/role.decorator';
 import { RoleType } from '../auth/enums/roleType.enum';
-import type { AuthRequest } from 'src/modules/auth/interfaces/auth-request.interface';
+import type { JwtPayload } from 'src/modules/auth/dto/jwt-payload.dto';
 import { SetAdminType } from './types/set-admin.type';
 
 @Controller('users')
@@ -24,18 +24,18 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  @SetRoles(RoleType.SUPER_ADMIN)
+  @SetRoles(RoleType.ADMIN)
   findAll() {
     return this.usersService.findAll();
   }
 
   @Get('profile')
-  getProfile(@Req() req: AuthRequest) {
-    return this.usersService.findOne({ id: req.user.id });
+  getProfile(@CurrentUser() user: JwtPayload) {
+    return this.usersService.findOne({ id: user.id });
   }
 
   @Get('profile/:id')
-  @SetRoles(RoleType.SUPER_ADMIN)
+  @SetRoles(RoleType.ADMIN)
   findOne(@Param('id') id: string) {
     return this.usersService.findOne({ id });
   }
@@ -46,7 +46,7 @@ export class UsersController {
   }
 
   @Patch(':id/admin')
-  @SetRoles(RoleType.SUPER_ADMIN)
+  @SetRoles(RoleType.ADMIN)
   setAdmin(
     @Param('id', ParseUUIDPipe) userId: string,
     @Query('type') type: SetAdminType,
@@ -55,7 +55,7 @@ export class UsersController {
   }
 
   @Delete(':id')
-  @SetRoles(RoleType.SUPER_ADMIN)
+  @SetRoles(RoleType.ADMIN)
   remove(@Param('id') id: string) {
     return this.usersService.remove(id);
   }

@@ -26,8 +26,11 @@ export interface IStripe {
 }
 
 export interface IEmail {
-  user: string;
-  secret: string;
+  host: string;
+  port: number;
+  secure: boolean;
+  user?: string;
+  password?: string;
 }
 
 export interface IR2 {

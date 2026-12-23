@@ -1,18 +1,30 @@
 import { Movie } from 'src/modules/movies/entities/movie.entity';
 import { User } from 'src/modules/users/entities/user.entity';
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToOne,
   PrimaryGeneratedColumn,
+  UpdateDateColumn,
 } from 'typeorm';
 import { OrderStatus } from '../enums/order-status.enum';
 import { Reservat } from 'src/modules/reservat/entities/reservat.entity';
 
 @Entity()
+@Index('IDX_order_userId', ['userId'])
+@Index('IDX_order_movieId', ['movieId'])
+@Index('IDX_order_status', ['status'])
+@Index('UQ_order_active_user_movie', ['userId', 'movieId'], {
+  unique: true,
+  where: `"status" IN ('pending', 'successed')`,
+})
+@Check('CHK_order_seats_positive', '"seats" > 0')
+@Check('CHK_order_total_non_negative', '"total" >= 0')
 export class Order {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -59,4 +71,7 @@ export class Order {
 
   @CreateDateColumn()
   createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
 }

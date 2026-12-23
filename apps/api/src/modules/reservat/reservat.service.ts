@@ -1,24 +1,51 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateReservatDto } from './dto/create-reservat.dto';
 import { Reservat } from './entities/reservat.entity';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { MoviesService } from '../movies/movies.service';
-import { JwtPayload } from '../auth/dto/jwt-payload.dto';
+import { Movie } from '../movies/entities/movie.entity';
+import type { JwtPayload } from '../auth/dto/jwt-payload.dto';
 
 @Injectable()
 export class ReservatService {
   constructor(
     @InjectRepository(Reservat)
     private readonly reservatRepo: Repository<Reservat>,
-    private readonly movieService: MoviesService,
   ) {}
 
   create({ movieId, seats }: CreateReservatDto, userId: string) {
-    return this.reservatRepo.save({
-      movieId,
-      userId,
-      seats,
+    return this.reservatRepo.manager.transaction(async (manager) => {
+      const movieRepo = manager.getRepository(Movie);
+      const reservatRepo = manager.getRepository(Reservat);
+
+      // Serialize seat allocation with order creation and other reservations.
+      const movie = await movieRepo.findOne({
+        where: { id: movieId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!movie) throw new NotFoundException('movie not found');
+
+      const availableSeats = movie.seats - movie.reservs;
+      if (availableSeats < seats)
+        throw new BadRequestException(
+          `not enough seats, only ${Math.max(availableSeats, 0)} available`,
+        );
+
+      movie.reservs += seats;
+      await movieRepo.save(movie);
+
+      return reservatRepo.save(
+        reservatRepo.create({
+          movieId,
+          userId,
+          seats,
+        }),
+      );
     });
   }
 
@@ -98,14 +125,29 @@ export class ReservatService {
     return reservat;
   }
 
-  async remove(id: string, user: JwtPayload) {
-    const reservat = await this.findOne(id, user);
-    if (!reservat) throw new NotFoundException();
+  remove(id: string, userId: string) {
+    return this.reservatRepo.manager.transaction(async (manager) => {
+      const reservatRepo = manager.getRepository(Reservat);
+      const movieRepo = manager.getRepository(Movie);
 
-    await this.movieService.update(reservat.movie.id, {
-      reservs: reservat.movie.reservs - 1,
+      const reservat = await reservatRepo.findOne({
+        where: { id, userId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!reservat) throw new NotFoundException('reservat not found');
+
+      const movie = await movieRepo.findOne({
+        where: { id: reservat.movieId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (movie) {
+        movie.reservs = Math.max(0, movie.reservs - reservat.seats);
+        await movieRepo.save(movie);
+      }
+
+      return reservatRepo.delete({ userId, id });
     });
-
-    return this.reservatRepo.delete({ userId: user.id, id });
   }
 }

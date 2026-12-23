@@ -1,18 +1,19 @@
-import { Controller, Get, Param, Req } from '@nestjs/common';
+import { Controller, Get, Param } from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
 import { ReservatService } from './reservat.service';
-import type { AuthRequest } from 'src/modules/auth/interfaces/auth-request.interface';
+import type { JwtPayload } from 'src/modules/auth/dto/jwt-payload.dto';
 
 @Controller('reservat')
 export class ReservatController {
   constructor(private readonly reservatService: ReservatService) {}
 
   @Get()
-  findAll(@Req() req: AuthRequest) {
-    return this.reservatService.findAll(req.user);
+  findAll(@CurrentUser() user: JwtPayload) {
+    return this.reservatService.findAll(user);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string, @Req() req: AuthRequest) {
-    return this.reservatService.findOne(id, req.user);
+  findOne(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+    return this.reservatService.findOne(id, user);
   }
 }

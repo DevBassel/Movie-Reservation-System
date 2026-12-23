@@ -1,11 +1,12 @@
 import { Type } from 'class-transformer';
-import { IsNumber, IsUUID } from 'class-validator';
+import { IsInt, IsUUID, Min } from 'class-validator';
 
 export class CreateOrderDto {
   @IsUUID()
   movieId: string;
 
-  @IsNumber()
+  @IsInt()
+  @Min(1)
   @Type(() => Number)
   seats: number;
 }
