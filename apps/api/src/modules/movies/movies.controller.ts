@@ -22,6 +22,7 @@ import { RoleType } from '../auth/enums/roleType.enum';
 import { FileInterceptor } from '@nestjs/platform-node';
 import { MoviesFilter } from './interfaces/movies-filters.interface';
 import type { BufferedUpload } from 'src/common/storage/interfaces/buffered-upload.interface';
+import { Public } from '@nestjs/authentication';
 
 @Controller('movies')
 @UseGuards(RoleGuard)
@@ -38,6 +39,7 @@ export class MoviesController {
     return this.moviesService.create(createMovieDto, poster);
   }
 
+  @Public()
   @Get()
   findAll(
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,

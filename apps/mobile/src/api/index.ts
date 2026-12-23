@@ -1,2 +1,10 @@
-export { apiClient, tokenStorage, toApiError, type ApiError } from './client';
+export { authApi } from './auth.api';
+export {
+  apiClient,
+  setUnauthorizedHandler,
+  toApiError,
+  type ApiError,
+  type UnauthorizedHandler,
+} from './client';
 export { API_URL, TOKEN_KEY, USER_EMAIL_KEY } from './constants';
+export { tokenStorage } from './storage';

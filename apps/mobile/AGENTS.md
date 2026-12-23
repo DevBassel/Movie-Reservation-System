@@ -40,18 +40,23 @@ apps/mobile/
   assets/images/                    Icons, splash image, favicon
   src/
     global.css                      Tailwind v4 + Uniwind entry; light/dark CSS variables
-    app/                            Expo Router routes
-      _layout.tsx                   Root Stack + navigation ThemeProvider + StatusBar + PortalHost + ErrorBoundary
+    app/                            Expo Router routes (file-based)
+      _layout.tsx                   AuthProvider + root Stack + Stack.Protected guards + theme/StatusBar/PortalHost
+      sign-in.tsx                   Sign-in route → components/auth/sign-in-screen
+      sign-up.tsx                   Sign-up route → components/auth/sign-up-screen
       +not-found.tsx                404 screen
-      (tabs)/
-        _layout.tsx                 Bottom Tabs with lucide icons; header hidden
-        index.tsx                   Home: hero, foundation checklist, API connection card
-        movies.tsx                  Movies placeholder
-        tickets.tsx                 Tickets placeholder
-        profile.tsx                 Profile placeholder
+      (app)/
+        _layout.tsx                 Authenticated Stack (anchor: (tabs))
+        (tabs)/
+          _layout.tsx               Bottom Tabs with lucide icons; header hidden
+          index.tsx                 Home: hero, foundation checklist, API connection card
+          movies.tsx                Movies placeholder
+          tickets.tsx               Tickets placeholder
+          profile.tsx               Profile: signed-in email + sign out
     components/
       screen.tsx                    Safe-area + ScrollView/View shell, max width 720
       feature-placeholder.tsx       Empty-state/placeholder layout used by stub tabs
+      auth/                         Auth screens, form shell/fields/errors, validation
       ui/                           React Native Reusables components:
         button.tsx                  Pressable + cva variants (default/destructive/outline/secondary/ghost/link)
         text.tsx                    Text variants + TextClassContext
@@ -60,11 +65,16 @@ apps/mobile/
         icon.tsx                    Lucide icon wrapper with Uniwind className color/size
         input.tsx                   TextInput styled with Uniwind
     config/env.ts                   EXPO_PUBLIC_API_URL + platform fallback (Android 10.0.2.2, else localhost)
+    hooks/use-auth.ts               Auth context hook
+    providers/                      AuthProvider + AuthContext (session hydrate/login/register/logout)
     lib/theme.ts                    React Navigation light/dark colors (mirrors src/global.css palette)
     lib/utils.ts                    cn() helper (clsx + tailwind-merge)
-    api/client.ts                  Axios apiClient, tokenStorage, toApiError, ApiError
-    api/constants.ts               API_URL, SecureStore token keys
-    api/index.ts                   Public exports
+    api/client.ts                   Axios apiClient, toApiError, ApiError, unauthorized handler
+    api/auth.api.ts                 POST /auth/login and POST /auth/register calls
+    api/storage.ts                  tokenStorage (SecureStore on native, localStorage on web) with cached token
+    api/constants.ts                API_URL, SecureStore token keys
+    api/index.ts                    Public exports
+    types/auth.ts                   AuthUser type
     types/css.d.ts                  CSS side-effect import declaration
     types/env.d.ts                  ProcessEnv typing for EXPO_PUBLIC_*
 ```
@@ -79,9 +89,10 @@ apps/mobile/
 - **Global CSS import:** `src/app/_layout.tsx` imports `../global.css`; do not move that import out of the root layout (hot reload breaks).
 - **Safe area:** `Screen` handles top/left/right safe area insets and scrolling; keep screens inside it. Tab headers are hidden; each screen renders its own title.
 - **API base URL** includes `/api/v1` (for example `http://localhost:3000/api/v1`). Pass paths without the prefix to `apiClient` (`apiClient.get('/movies')`); `env.apiUrl` strips trailing slashes.
-- **HTTP client:** Use `apiClient` from `@/api`: Axios instance with a 15s timeout, `Accept: application/json`, and a request interceptor that attaches `Authorization: Bearer <token>` from `tokenStorage` (SecureStore on native, `localStorage` on web). A 401 on a non-auth route clears the stored session. Use `toApiError(error)` to normalize failures to `{ message, statusCode, code? }`; Nest validation messages (string or string[]) are extracted into `message`. Login responses only include `access_token` (no refresh token), so persist it with `await tokenStorage.setSession(accessToken, email)`; clear with `await tokenStorage.clear()` on logout. Leave `Content-Type` unset for `FormData` uploads so Axios adds the multipart boundary.
+- **HTTP client:** Use `apiClient` from `@/api`: Axios instance with a 15s timeout, `Accept: application/json`, and a request interceptor that attaches `Authorization: Bearer <token>` from `tokenStorage` (SecureStore on native, `localStorage` on web). A 401 on a non-auth route clears the stored session and notifies `AuthProvider` via `setUnauthorizedHandler`. Use `toApiError(error)` to normalize failures to `{ message, statusCode, code? }`; Nest validation messages (string or string[]) are extracted into `message`. Login responses only include `access_token` (no refresh token), so persist it with `await tokenStorage.setSession(accessToken, email)`; clear with `await tokenStorage.clear()` on logout. Leave `Content-Type` unset for `FormData` uploads so Axios adds the multipart boundary.
+- **Auth flow:** `AuthProvider` hydrates the stored session, exposes `login`/`register`/`logout`, and guards `(app)` vs `sign-in`/`sign-up` with `Stack.Protected`. Registration calls `POST /auth/register` then attempts login; if auto-login fails, the user is sent to sign-in with the email prefilled.
 - Do not put secrets in `EXPO_PUBLIC_*` variables; they are embedded in the client bundle. Only public config (API URL) belongs there.
-- Routes in `src/app/` stay thin. Put feature code under `src/features/<feature>/` and shared UI in `src/components/`.
+- Routes in `src/app/` stay thin. Put feature code under `src/components/<feature>/` and shared UI in `src/components/`; global session providers live in `src/providers/` and hooks in `src/hooks/`.
 - API domain names follow the backend quirks: `discription`, `reservat`, `reservs`, order status `successed`. Do not "fix" them on the client.
 - Backend contract reference: [apps/api/AGENTS.md](../api/AGENTS.md) and module workflow docs under `apps/api/src/modules/`.
 - Native folders (`ios/`, `android/`) are generated and gitignored. `pnpm build` only exports JS bundles; use EAS/prebuild for native binaries. Update placeholder bundle identifiers in `app.json` before store builds.

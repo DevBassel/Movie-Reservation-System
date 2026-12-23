@@ -60,24 +60,30 @@ apps/mobile/
   src/
     global.css                    Tailwind v4 + Uniwind entry and light/dark theme variables
     app/                          Expo Router routes (file-based)
-      _layout.tsx                 Root Stack, navigation theme, StatusBar, PortalHost
+      _layout.tsx                 AuthProvider + root Stack, Stack.Protected guards, theme, StatusBar, PortalHost
+      sign-in.tsx                 Sign-in route
+      sign-up.tsx                 Sign-up route
       +not-found.tsx              404 route
-      (tabs)/
-        _layout.tsx               Bottom tabs: Home, Movies, Tickets, Profile
-        index.tsx                 Home
-        movies.tsx                Movies placeholder
-        tickets.tsx               Tickets placeholder
-        profile.tsx               Profile placeholder
+      (app)/
+        _layout.tsx               Authenticated Stack (anchor: (tabs))
+        (tabs)/
+          _layout.tsx             Bottom tabs: Home, Movies, Tickets, Profile
+          index.tsx               Home
+          movies.tsx              Movies placeholder
+          tickets.tsx             Tickets placeholder
+          profile.tsx             Profile with signed-in email + sign out
     components/
       screen.tsx                  Safe-area layout shell (ScrollView/View, max width 720)
       feature-placeholder.tsx     Empty-state/placeholder layout used by stub tabs
+      auth/                       Sign-in/sign-up screens, form shell/fields/errors, validation
       ui/                         React Native Reusables components (Button, Text, Card, Badge, Icon, Input)
     config/env.ts                 Typed public environment config
+    hooks/use-auth.ts             Auth context hook
+    providers/                    AuthProvider + AuthContext
     lib/theme.ts                  React Navigation theme colors synced with global.css
     lib/utils.ts                  cn() helper (clsx + tailwind-merge)
-    api/                          Axios client, auth token storage, API constants and error helpers
-    types/css.d.ts                CSS side-effect import typing
-    types/env.d.ts                EXPO_PUBLIC_* env typings
+    api/                          Axios client, auth API, token storage, API constants and error helpers
+    types/                        Auth types, CSS side-effect import typing, EXPO_PUBLIC_* env typings
 ```
 
 ## UI conventions
@@ -92,8 +98,8 @@ apps/mobile/
 
 - Call the API through `apiClient` from `src/api`; keep `EXPO_PUBLIC_API_URL` pointed at `/api/v1` and pass paths without that prefix (for example `apiClient.get('/movies')`).
 - After login, persist the token with `await tokenStorage.setSession(access_token, email)`; the request interceptor sends `Authorization: Bearer <token>` on subsequent requests. Clear it with `await tokenStorage.clear()` on logout. Use `toApiError(error)` to normalize failures for UI.
-- The API returns only `access_token` (no refresh token), so the mobile client clears the stored session when a protected request returns `401`. Handle route redirects in the auth feature/screens.
-- Keep route files in `src/app/` thin. Add domain code in `src/features/<feature>/` (components, hooks, API functions, types).
+- The API returns only `access_token` (no refresh token), so the mobile client clears the stored session when a protected request returns `401`. `AuthProvider` exposes `login`, `register`, and `logout` via `useAuth`; route access is guarded with `Stack.Protected` in `src/app/_layout.tsx`.
+- Keep route files in `src/app/` thin. Add feature UI under `src/components/<feature>/` (for example `src/components/auth/`), providers under `src/providers/`, and hooks under `src/hooks/`.
 - `EXPO_PUBLIC_API_URL` is public client config. Secrets belong on the API server only.
 - The bundle identifiers in `app.json` (`com.moviereservation.mobile`) are placeholders; update them before the first store build.
 

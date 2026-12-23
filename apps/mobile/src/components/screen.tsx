@@ -27,6 +27,9 @@ export function Screen({ children, scroll = true, contentContainerClassName }: S
             'w-full max-w-[720px] flex-grow gap-6 self-center px-4 pt-4 pb-12',
             contentContainerClassName,
           )}
+          automaticallyAdjustKeyboardInsets
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}>
           {children}
         </ScrollView>

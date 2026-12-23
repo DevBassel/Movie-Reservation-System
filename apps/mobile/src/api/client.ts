@@ -5,10 +5,9 @@ import {
   type AxiosInstance,
   type InternalAxiosRequestConfig,
 } from 'axios';
-import * as SecureStore from 'expo-secure-store';
-import { Platform } from 'react-native';
 
-import { API_URL, TOKEN_KEY, USER_EMAIL_KEY } from './constants';
+import { API_URL } from './constants';
+import { tokenStorage } from './storage';
 
 export type ApiError = {
   message: string;
@@ -16,45 +15,13 @@ export type ApiError = {
   code?: string;
 };
 
-const getStoredValue = async (key: string): Promise<string | null> => {
-  if (Platform.OS === 'web') {
-    return typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
-  }
+export type UnauthorizedHandler = () => void;
 
-  return SecureStore.getItemAsync(key);
-};
+let unauthorizedHandler: UnauthorizedHandler | null = null;
 
-const setStoredValue = async (key: string, value: string): Promise<void> => {
-  if (Platform.OS === 'web') {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(key, value);
-    return;
-  }
-
-  await SecureStore.setItemAsync(key, value);
-};
-
-const removeStoredValue = async (key: string): Promise<void> => {
-  if (Platform.OS === 'web') {
-    if (typeof localStorage !== 'undefined') localStorage.removeItem(key);
-    return;
-  }
-
-  await SecureStore.deleteItemAsync(key);
-};
-
-export const tokenStorage = {
-  getAccessToken: () => getStoredValue(TOKEN_KEY),
-  getEmail: () => getStoredValue(USER_EMAIL_KEY),
-  setSession: async (accessToken: string, email?: string) => {
-    await setStoredValue(TOKEN_KEY, accessToken);
-    if (email) await setStoredValue(USER_EMAIL_KEY, email);
-    else await removeStoredValue(USER_EMAIL_KEY);
-  },
-  setAccessToken: (accessToken: string) => setStoredValue(TOKEN_KEY, accessToken),
-  clear: async () => {
-    await Promise.all([removeStoredValue(TOKEN_KEY), removeStoredValue(USER_EMAIL_KEY)]);
-  },
-};
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  unauthorizedHandler = handler;
+}
 
 const AUTH_ENDPOINTS = ['auth/login', 'auth/register'];
 
@@ -82,6 +49,7 @@ apiClient.interceptors.response.use(
   async (error: AxiosError) => {
     if (error.response?.status === 401 && !isAuthRequest(error.config?.url)) {
       await tokenStorage.clear();
+      unauthorizedHandler?.();
     }
 
     return Promise.reject(error);
