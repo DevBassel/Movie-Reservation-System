@@ -25,7 +25,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    const { accessToken } = await this.tokens.issue(user.id, {
+    const { accessToken } = await this.tokens.issue(String(user.id), {
       claims: {
         id: user.id,
         email: user.email,

@@ -6,7 +6,7 @@ import {
   Param,
   Delete,
   UseGuards,
-  ParseUUIDPipe,
+  ParseIntPipe,
   Query,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -36,19 +36,22 @@ export class UsersController {
 
   @Get('profile/:id')
   @SetRoles(RoleType.ADMIN)
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id', ParseIntPipe) id: number) {
     return this.usersService.findOne({ id });
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateUserDto: UpdateUserDto,
+  ) {
     return this.usersService.update(id, updateUserDto);
   }
 
   @Patch(':id/admin')
   @SetRoles(RoleType.ADMIN)
   setAdmin(
-    @Param('id', ParseUUIDPipe) userId: string,
+    @Param('id', ParseIntPipe) userId: number,
     @Query('type') type: SetAdminType,
   ) {
     return this.usersService.setAdmin(userId, type);
@@ -56,7 +59,7 @@ export class UsersController {
 
   @Delete(':id')
   @SetRoles(RoleType.ADMIN)
-  remove(@Param('id') id: string) {
+  remove(@Param('id', ParseIntPipe) id: number) {
     return this.usersService.remove(id);
   }
 }

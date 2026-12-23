@@ -12,14 +12,14 @@ import { CreateOrderDto } from '../dto/create-order.dto';
 import type { JwtPayload } from '../../auth/dto/jwt-payload.dto';
 
 const USER: JwtPayload = {
-  id: '6d2fa068-08f4-4c05-9880-6813381e3869',
+  id: 1,
   name: 'bassel',
   email: 'bassel@gmail.com',
   role: 'user',
 };
 
 const ORDER_MOCK: CreateOrderDto = {
-  movieId: '62b1b5cf-e549-4765-a57e-2ab05bbdecf0',
+  movieId: 2,
   seats: 2,
 };
 
@@ -35,7 +35,7 @@ const MOVIE = {
 } as unknown as Movie;
 
 const ORDER = {
-  id: '876a6962-f4ca-4c68-873f-11c33f98b4b5',
+  id: 3,
   movieId: ORDER_MOCK.movieId,
   userId: USER.id,
   total: 40,
@@ -226,9 +226,9 @@ describe('OrderService', () => {
         status: OrderStatus.SUCCESSED,
       });
 
-      await expect(
-        service.markSucceeded(ORDER.id, 'reservat-id'),
-      ).rejects.toBeInstanceOf(ConflictException);
+      await expect(service.markSucceeded(ORDER.id, 4)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
     });
 
     it('treats repeated markFailed as idempotent', async () => {
@@ -279,17 +279,14 @@ describe('OrderService', () => {
         ...ORDER,
         status: OrderStatus.SUCCESSED,
         paymentId: 'pi_123',
-        reservatId: 'reservat-id',
+        reservatId: 4,
       });
       orderRepo.delete.mockResolvedValue({ affected: 1 });
 
       await service.remove(ORDER.id, USER);
 
       expect(paymentService.cancelPayment).toHaveBeenCalledWith('pi_123');
-      expect(reservatService.remove).toHaveBeenCalledWith(
-        'reservat-id',
-        USER.id,
-      );
+      expect(reservatService.remove).toHaveBeenCalledWith(4, USER.id);
       expect(orderRepo.delete).toHaveBeenCalled();
       expect(
         paymentService.cancelPayment.mock.invocationCallOrder[0],
@@ -304,7 +301,7 @@ describe('OrderService', () => {
         ...ORDER,
         status: OrderStatus.SUCCESSED,
         paymentId: 'pi_123',
-        reservatId: 'reservat-id',
+        reservatId: 4,
       });
       paymentService.cancelPayment.mockRejectedValue(
         new Error('refund failed'),

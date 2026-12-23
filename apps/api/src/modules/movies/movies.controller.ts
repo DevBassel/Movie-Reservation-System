@@ -44,8 +44,8 @@ export class MoviesController {
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Query('category') category: string,
     @Query('name') name: string,
-    @Query('showTime') showTime: Date,
-    @Query('betweenTime') betweenTime: Date,
+    @Query('showTime') showTime: string,
+    @Query('betweenTime') betweenTime: string,
   ) {
     const filter: MoviesFilter = {
       category,
@@ -57,27 +57,33 @@ export class MoviesController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id', ParseIntPipe) id: number) {
     return this.moviesService.findOne(id);
   }
 
   @Patch(':id')
   @SetRoles(RoleType.ADMIN)
   @UseInterceptors(FileInterceptor('poster'))
-  update(@Param('id') id: string, @Body() updateMovieDto: UpdateMovieDto) {
+  update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateMovieDto: UpdateMovieDto,
+  ) {
     return this.moviesService.update(id, updateMovieDto);
   }
 
   @Patch(':id/poster')
   @SetRoles(RoleType.ADMIN)
   @UseInterceptors(FileInterceptor('poster'))
-  updatePoster(@Param('id') id: string, @UploadedFile() file: BufferedUpload) {
+  updatePoster(
+    @Param('id', ParseIntPipe) id: number,
+    @UploadedFile() file: BufferedUpload,
+  ) {
     return this.moviesService.updatePoster(id, file);
   }
 
   @Delete(':id')
   @SetRoles(RoleType.ADMIN)
-  remove(@Param('id') id: string) {
+  remove(@Param('id', ParseIntPipe) id: number) {
     return this.moviesService.remove(id);
   }
 }

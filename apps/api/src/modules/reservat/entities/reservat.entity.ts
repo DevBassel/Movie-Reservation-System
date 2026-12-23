@@ -12,8 +12,8 @@ import {
 
 @Entity()
 export class Reservat {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+  @PrimaryGeneratedColumn()
+  id: number;
 
   @ManyToOne(() => User, {
     createForeignKeyConstraints: false,
@@ -22,7 +22,7 @@ export class Reservat {
   user: User;
 
   @Column()
-  userId: string;
+  userId: number;
 
   @OneToOne(() => Movie, {
     createForeignKeyConstraints: false,
@@ -35,7 +35,7 @@ export class Reservat {
   seats: number;
 
   @Column()
-  movieId: string;
+  movieId: number;
 
   @CreateDateColumn()
   createdAt: Date;

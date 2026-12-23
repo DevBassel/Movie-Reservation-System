@@ -1,4 +1,4 @@
-import { Controller, Get, Param } from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { ReservatService } from './reservat.service';
 import type { JwtPayload } from 'src/modules/auth/dto/jwt-payload.dto';
@@ -13,7 +13,10 @@ export class ReservatController {
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string, @CurrentUser() user: JwtPayload) {
+  findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user: JwtPayload,
+  ) {
     return this.reservatService.findOne(id, user);
   }
 }

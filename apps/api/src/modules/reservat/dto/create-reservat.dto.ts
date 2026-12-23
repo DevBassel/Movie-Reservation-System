@@ -1,9 +1,11 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsUUID, Min } from 'class-validator';
+import { IsInt, Min } from 'class-validator';
 
 export class CreateReservatDto {
-  @IsUUID()
-  movieId: string;
+  @IsInt()
+  @Min(1)
+  @Type(() => Number)
+  movieId: number;
 
   @IsInt()
   @Min(1)

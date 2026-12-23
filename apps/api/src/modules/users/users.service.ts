@@ -42,7 +42,7 @@ export class UsersService {
     return this.userRepo.find({ select: ['id', 'email', 'name', 'role'] });
   }
 
-  findOne({ id, email }: { id?: string; email?: string }) {
+  findOne({ id, email }: { id?: number; email?: string }) {
     return this.userRepo.findOne({
       where: [{ id }, { email }],
       select: ['id', 'email', 'name', 'role'],
@@ -56,13 +56,13 @@ export class UsersService {
     });
   }
 
-  async update(id: string, updateUserDto: UpdateUserDto) {
+  async update(id: number, updateUserDto: UpdateUserDto) {
     const user = this.findOne({ id });
 
     return this.userRepo.save({ ...user, ...updateUserDto });
   }
 
-  async setAdmin(userId: string, type: SetAdminType) {
+  async setAdmin(userId: number, type: SetAdminType) {
     const user = await this.findOne({ id: userId });
     if (!user) throw new NotFoundException('user not found');
 
@@ -77,7 +77,7 @@ export class UsersService {
     return { msg: `${updated.name} has been an ${updated.role}` };
   }
 
-  remove(id: string) {
+  remove(id: number) {
     return this.userRepo.delete({ id });
   }
 }

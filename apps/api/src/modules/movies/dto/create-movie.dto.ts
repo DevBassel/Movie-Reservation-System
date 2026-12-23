@@ -1,10 +1,11 @@
 import { Type } from 'class-transformer';
 import {
   IsDateString,
+  IsInt,
   IsNumber,
   IsString,
-  IsUUID,
   Length,
+  Min,
 } from 'class-validator';
 
 export class CreateMovieDto {
@@ -16,8 +17,10 @@ export class CreateMovieDto {
   @Length(2, 255)
   discription: string;
 
-  @IsUUID()
-  categoryId: string;
+  @IsInt()
+  @Min(1)
+  @Type(() => Number)
+  categoryId: number;
 
   @IsNumber()
   @Type(() => Number)

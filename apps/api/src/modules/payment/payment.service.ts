@@ -32,7 +32,7 @@ export class PaymentService {
     private readonly paymentGateway: PaymentGateway,
   ) {}
 
-  async pay(orderId: string, user: JwtPayload) {
+  async pay(orderId: number, user: JwtPayload) {
     const order = await this.orderService.findOne(orderId, user.id);
     if (order.status === OrderStatus.SUCCESSED)
       throw new BadRequestException('this order already payed');
@@ -45,8 +45,8 @@ export class PaymentService {
       );
 
       if (
-        existing.metadata.orderId !== order.id ||
-        existing.metadata.userId !== user.id
+        existing.metadata.orderId !== String(order.id) ||
+        existing.metadata.userId !== String(user.id)
       )
         throw new BadRequestException('payment does not belong to this order');
 
@@ -63,8 +63,8 @@ export class PaymentService {
         amount: Math.round(order.total * 100),
         currency: 'usd',
         metadata: {
-          orderId,
-          userId: user.id,
+          orderId: String(orderId),
+          userId: String(user.id),
           email: user.email,
         },
       },
@@ -105,8 +105,8 @@ export class PaymentService {
     if (!('metadata' in dataObject)) return;
 
     const metadata = dataObject.metadata ?? {};
-    const orderId = metadata.orderId;
-    if (!orderId) return;
+    const orderId = Number(metadata.orderId);
+    if (!Number.isInteger(orderId) || orderId <= 0) return;
 
     switch (event.type) {
       case 'payment_intent.canceled':
@@ -132,8 +132,18 @@ export class PaymentService {
 
   private async successPaymentHandel(metadata: Stripe.Metadata) {
     console.log('payment is succeeded');
-    const userId = metadata.userId ?? metadata.userID;
-    const order = await this.orderService.findOne(metadata.orderId, userId);
+    const orderId = Number(metadata.orderId);
+    const userId = Number(metadata.userId ?? metadata.userID);
+    if (
+      !Number.isInteger(orderId) ||
+      orderId <= 0 ||
+      !Number.isInteger(userId) ||
+      userId <= 0
+    ) {
+      throw new BadRequestException('invalid payment metadata');
+    }
+
+    const order = await this.orderService.findOne(orderId, userId);
 
     // Stripe retries webhooks; skip if this order was already fulfilled.
     if (order.status === OrderStatus.SUCCESSED) return;

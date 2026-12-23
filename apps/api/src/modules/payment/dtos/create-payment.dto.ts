@@ -1,6 +1,9 @@
-import { IsUUID } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsInt, Min } from 'class-validator';
 
 export class CreatePaymentDto {
-  @IsUUID()
-  orderId: string;
+  @IsInt()
+  @Min(1)
+  @Type(() => Number)
+  orderId: number;
 }

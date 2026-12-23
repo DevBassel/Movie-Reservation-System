@@ -10,9 +10,10 @@ describe('CategoryService', () => {
   const CATEGORY_REPO_TOKEN = getRepositoryToken(Category);
   let categoryRepo: Repository<Category>;
 
-  const CATEGORY_MOK = {
-    id: 'uuid',
+  const CATEGORY_MOK: Category = {
+    id: 1,
     name: 'cat name',
+    slug: 'cat-name',
   };
 
   beforeEach(async () => {
@@ -44,8 +45,9 @@ describe('CategoryService', () => {
     };
 
     const result: Category = {
-      id: 'uuid',
+      id: 1,
       name: 'cat name',
+      slug: 'cat-name',
     };
 
     jest.spyOn(service, 'create').mockResolvedValue(result);
@@ -61,7 +63,7 @@ describe('CategoryService', () => {
   });
 
   it('should be return one category by ID', async () => {
-    const categoryId = 'uuid';
+    const categoryId = 1;
     const result = CATEGORY_MOK;
 
     jest.spyOn(service, 'findOne').mockResolvedValue(result);
@@ -70,7 +72,7 @@ describe('CategoryService', () => {
   });
 
   it('should be update category by ID', async () => {
-    const categoryId = 'uuid';
+    const categoryId = 1;
     const result = CATEGORY_MOK;
 
     jest.spyOn(service, 'update').mockResolvedValue(result);
@@ -79,7 +81,7 @@ describe('CategoryService', () => {
   });
 
   it('should be remove category by ID', async () => {
-    const categoryId = 'uuid';
+    const categoryId = 1;
     const result: DeleteResult = { raw: '', affected: 1 };
 
     jest.spyOn(service, 'remove').mockResolvedValue(result);

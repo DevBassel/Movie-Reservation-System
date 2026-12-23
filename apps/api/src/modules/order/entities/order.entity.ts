@@ -26,8 +26,8 @@ import { Reservat } from 'src/modules/reservat/entities/reservat.entity';
 @Check('CHK_order_seats_positive', '"seats" > 0')
 @Check('CHK_order_total_non_negative', '"total" >= 0')
 export class Order {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+  @PrimaryGeneratedColumn()
+  id: number;
 
   @ManyToOne(() => User, {
     createForeignKeyConstraints: false,
@@ -36,7 +36,7 @@ export class Order {
   user: User;
 
   @Column()
-  userId: string;
+  userId: number;
 
   @ManyToOne(() => Movie, {
     createForeignKeyConstraints: false,
@@ -45,7 +45,7 @@ export class Order {
   movie: Movie;
 
   @Column()
-  movieId: string;
+  movieId: number;
 
   @Column({ enum: OrderStatus, default: OrderStatus.PENDING })
   status: OrderStatus;
@@ -67,7 +67,7 @@ export class Order {
   reservat: Reservat;
 
   @Column({ nullable: true })
-  reservatId: string;
+  reservatId: number;
 
   @CreateDateColumn()
   createdAt: Date;

@@ -1,8 +1,8 @@
 import { renderEmailTemplate } from './email-renderer';
 
 export const SucccessPaymentTemp = (
-  orderId: string,
-  movieId: string,
+  orderId: string | number,
+  movieId: string | number,
   seats: number,
 ) =>
   renderEmailTemplate('success-payment', {

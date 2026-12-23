@@ -15,7 +15,7 @@ const USER_MOCK: CreateUserDto = {
 };
 
 const USER: User = {
-  id: 'uuid',
+  id: 1,
   name: 'bassel',
   email: 'bassel@gmail.com',
   password: '123456789',

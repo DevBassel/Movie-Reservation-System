@@ -8,7 +8,6 @@ import {
   Query,
   DefaultValuePipe,
   ParseIntPipe,
-  ParseUUIDPipe,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { OrderService } from './order.service';
@@ -38,7 +37,7 @@ export class OrderController {
 
   @Get(':id')
   findOne(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
   ) {
     return this.orderService.findOne(id, user.id);
@@ -46,7 +45,7 @@ export class OrderController {
 
   @Delete(':id')
   remove(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseIntPipe) id: number,
     @CurrentUser() user: JwtPayload,
   ) {
     return this.orderService.remove(id, user);

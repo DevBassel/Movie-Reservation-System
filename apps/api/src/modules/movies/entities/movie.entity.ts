@@ -4,7 +4,9 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  Index,
   JoinColumn,
+  ManyToOne,
   OneToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -12,11 +14,15 @@ import {
 
 @Entity()
 export class Movie {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+  @PrimaryGeneratedColumn()
+  id: number;
 
   @Column()
   title: string;
+
+  @Column()
+  @Index('UQ_movie_slug', { unique: true })
+  slug: string;
 
   @OneToOne(() => Media, {
     createForeignKeyConstraints: false,
@@ -31,12 +37,12 @@ export class Movie {
   @Column()
   showtime: Date;
 
-  @OneToOne(() => Category, { createForeignKeyConstraints: false })
+  @ManyToOne(() => Category, { createForeignKeyConstraints: false })
   @JoinColumn()
   category: Category;
 
   @Column()
-  categoryId: string;
+  categoryId: number;
 
   @Column()
   seats: number;

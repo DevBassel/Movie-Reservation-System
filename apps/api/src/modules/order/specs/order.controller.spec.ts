@@ -4,7 +4,7 @@ import { OrderService } from '../order.service';
 import type { JwtPayload } from '../../auth/dto/jwt-payload.dto';
 
 const USER: JwtPayload = {
-  id: '6d2fa068-08f4-4c05-9880-6813381e3869',
+  id: 1,
   name: 'bassel',
   email: 'bassel@gmail.com',
   role: 'user',
@@ -35,7 +35,7 @@ describe('OrderController', () => {
   });
 
   it('create delegates to service', () => {
-    const dto = { movieId: 'movie-id', seats: 2 };
+    const dto = { movieId: 2, seats: 2 };
     controller.create(dto, USER);
     expect(orderService.create).toHaveBeenCalledWith(dto, USER);
   });
@@ -46,12 +46,12 @@ describe('OrderController', () => {
   });
 
   it('findOne delegates to service', () => {
-    controller.findOne('order-id', USER);
-    expect(orderService.findOne).toHaveBeenCalledWith('order-id', USER.id);
+    controller.findOne(3, USER);
+    expect(orderService.findOne).toHaveBeenCalledWith(3, USER.id);
   });
 
   it('remove delegates to service', () => {
-    controller.remove('order-id', USER);
-    expect(orderService.remove).toHaveBeenCalledWith('order-id', USER);
+    controller.remove(3, USER);
+    expect(orderService.remove).toHaveBeenCalledWith(3, USER);
   });
 });

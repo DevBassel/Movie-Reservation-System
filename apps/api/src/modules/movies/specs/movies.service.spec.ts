@@ -14,20 +14,21 @@ import { RootTestingModule } from 'test/utils/root-test.module.spec';
 const MOVIE_MOCK = {
   title: '',
   discription: '',
-  categoryId: '',
+  categoryId: 1,
   price: 0,
   showtime: undefined,
   seats: 0,
 };
 
 const MOVIE_RESULT: Movie = {
-  id: 'uuid',
+  id: 1,
   title: 'movie title',
+  slug: 'movie-title',
   poster: new Media(),
   discription: 'movie dis',
   showtime: undefined,
   category: new Category(),
-  categoryId: 'cat uuid',
+  categoryId: 1,
   seats: 20,
   price: 10,
   reservs: 0,
@@ -68,13 +69,13 @@ describe('MoviesService', () => {
 
     jest.spyOn(service, 'update').mockResolvedValue(MOVIE_RESULT);
 
-    expect(await service.update('movie_uuid', payload)).toBe(MOVIE_RESULT);
+    expect(await service.update(1, payload)).toBe(MOVIE_RESULT);
   });
 
   it('update movie poster should be defiend', async () => {
     jest.spyOn(service, 'updatePoster').mockResolvedValue(MOVIE_RESULT);
 
-    expect(await service.updatePoster('movie_uuid', file)).toBe(MOVIE_RESULT);
+    expect(await service.updatePoster(1, file)).toBe(MOVIE_RESULT);
   });
 
   it('find all movies should be defiend', async () => {
@@ -88,8 +89,8 @@ describe('MoviesService', () => {
     const filter: MoviesFilter = {
       category: 'anime',
       name: 'deth note',
-      showTime: new Date(),
-      betweenTime: new Date(),
+      showTime: new Date().toISOString(),
+      betweenTime: new Date().toISOString(),
     };
     jest.spyOn(service, 'findAll').mockResolvedValue(result);
     expect(await service.findAll(1, 10, filter)).toBe(result);
@@ -97,7 +98,7 @@ describe('MoviesService', () => {
 
   it('find one movie should be defiend', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(MOVIE_RESULT);
-    expect(await service.findOne('movie_id')).toBe(MOVIE_RESULT);
+    expect(await service.findOne(1)).toBe(MOVIE_RESULT);
   });
 
   it('delete movie should be defiend', async () => {
@@ -106,6 +107,6 @@ describe('MoviesService', () => {
       affected: 1,
     };
     jest.spyOn(service, 'remove').mockResolvedValue(result);
-    expect(await service.remove('movie_uuid')).toBe(result);
+    expect(await service.remove(1)).toBe(result);
   });
 });

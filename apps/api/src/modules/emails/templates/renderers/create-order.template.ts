@@ -1,7 +1,11 @@
 import { Movie } from 'src/modules/movies/entities/movie.entity';
 import { renderEmailTemplate } from './email-renderer';
 
-export const createOrderTemp = (id: string, movie: Movie, name: string) =>
+export const createOrderTemp = (
+  id: string | number,
+  movie: Movie,
+  name: string,
+) =>
   renderEmailTemplate('create-order', {
     title: 'Complete your movie order',
     preheader: `${movie.title} is waiting in your order.`,

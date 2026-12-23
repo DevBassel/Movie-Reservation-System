@@ -7,16 +7,16 @@ import { Movie } from '../../movies/entities/movie.entity';
 import type { JwtPayload } from '../../auth/dto/jwt-payload.dto';
 
 const USER: JwtPayload = {
-  id: '6d2fa068-08f4-4c05-9880-6813381e3869',
+  id: 1,
   name: 'bassel',
   email: 'bassel@gmail.com',
   role: 'user',
 };
 
-const MOVIE_ID = '62b1b5cf-e549-4765-a57e-2ab05bbdecf0';
+const MOVIE_ID = 2;
 
 const RESERVAT = {
-  id: '876a6962-f4ca-4c68-873f-11c33f98b4b5',
+  id: 3,
   movieId: MOVIE_ID,
   userId: USER.id,
   seats: 2,

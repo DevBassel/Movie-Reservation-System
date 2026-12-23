@@ -126,7 +126,7 @@ export class OrderService {
     return pagination(Q, page, limit);
   }
 
-  async findOne(id: string, userId: string) {
+  async findOne(id: number, userId: number) {
     if (!userId) throw new NotFoundException('order not found');
 
     const order = await this.orderRepo
@@ -145,6 +145,7 @@ export class OrderService {
         'ord.paymentId',
         'movie.id',
         'movie.title',
+        'movie.slug',
         'movie.discription',
         'movie.showtime',
         'movie.seats',
@@ -158,7 +159,7 @@ export class OrderService {
     return order;
   }
 
-  async attachPayment(id: string, paymentId: string) {
+  async attachPayment(id: number, paymentId: string) {
     const result = await this.orderRepo.update(
       { id, status: In(PAYABLE_ORDER_STATUSES) },
       { paymentId },
@@ -172,7 +173,7 @@ export class OrderService {
     }
   }
 
-  async markSucceeded(id: string, reservatId: string) {
+  async markSucceeded(id: number, reservatId: number) {
     const result = await this.orderRepo.update(
       { id, status: In(PAYABLE_ORDER_STATUSES) },
       { status: OrderStatus.SUCCESSED, reservatId },
@@ -188,7 +189,7 @@ export class OrderService {
     }
   }
 
-  async markFailed(id: string) {
+  async markFailed(id: number) {
     const result = await this.orderRepo.update(
       { id, status: OrderStatus.PENDING },
       { status: OrderStatus.FAILED },
@@ -203,7 +204,7 @@ export class OrderService {
     }
   }
 
-  async markCanceled(id: string) {
+  async markCanceled(id: number) {
     const result = await this.orderRepo.update(
       { id, status: In([OrderStatus.PENDING, OrderStatus.FAILED]) },
       { status: OrderStatus.CANCELED },
@@ -218,7 +219,7 @@ export class OrderService {
     }
   }
 
-  async remove(id: string, user: JwtPayload) {
+  async remove(id: number, user: JwtPayload) {
     const order = await this.findOne(id, user.id);
 
     if (order.paymentId)
@@ -232,7 +233,7 @@ export class OrderService {
     return { msg: 'order has been removed' };
   }
 
-  private async assertOrderExists(id: string) {
+  private async assertOrderExists(id: number) {
     const order = await this.orderRepo.findOne({
       where: { id },
       select: ['id', 'status'],

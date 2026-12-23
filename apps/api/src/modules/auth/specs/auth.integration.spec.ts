@@ -29,7 +29,7 @@ class TestController {
 describe('auth runtime', () => {
   let app: INestApplication;
   const user = {
-    id: 'u1',
+    id: 1,
     name: 'Test',
     email: 'test@example.com',
     role: 'user',
@@ -75,7 +75,7 @@ describe('auth runtime', () => {
   it('accepts tokens issued by TokenService', async () => {
     const token = await app
       .get(TokenService)
-      .issue(user.id, { claims: user, method: 'password' });
+      .issue(String(user.id), { claims: user, method: 'password' });
 
     await request(app.getHttpServer())
       .get('/me')

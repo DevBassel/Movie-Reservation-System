@@ -6,7 +6,7 @@ import type { RawBodyRequest } from '@nestjs/common';
 import type { NodeRequest } from '@nestjs/platform-node';
 
 const USER: JwtPayload = {
-  id: 'uuid',
+  id: 1,
   name: 'bassel',
   email: 'bassel@gmail.com',
   role: 'user',
@@ -30,7 +30,7 @@ describe('PaymentService', () => {
       client_secret: 'client_secret',
     };
     jest.spyOn(service, 'pay').mockResolvedValue(result);
-    expect(await service.pay('order_ID', USER)).toBe(result);
+    expect(await service.pay(1, USER)).toBe(result);
   });
 
   it('cancel payment and refund should be defiend', async () => {

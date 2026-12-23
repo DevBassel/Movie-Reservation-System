@@ -18,8 +18,9 @@ export class JwtAuth extends JwtBearerProvider<JwtPayload> {
   }
 
   async validate(claims: JwtClaims): Promise<JwtPayload | null> {
-    const id = (claims.sub ?? claims.id) as string | undefined;
-    if (!id) return null;
+    const rawId = claims.sub ?? claims.id;
+    const id = Number(rawId);
+    if (!rawId || !Number.isInteger(id)) return null;
 
     const user = await this.usersService.findOne({ id });
     if (!user) return null;

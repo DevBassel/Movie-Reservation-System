@@ -17,7 +17,7 @@ export class ReservatService {
     private readonly reservatRepo: Repository<Reservat>,
   ) {}
 
-  create({ movieId, seats }: CreateReservatDto, userId: string) {
+  create({ movieId, seats }: CreateReservatDto, userId: number) {
     return this.reservatRepo.manager.transaction(async (manager) => {
       const movieRepo = manager.getRepository(Movie);
       const reservatRepo = manager.getRepository(Reservat);
@@ -62,6 +62,7 @@ export class ReservatService {
         'reservat.seats',
         'movie.id',
         'movie.title',
+        'movie.slug',
         'movie.showtime',
         'poster.url',
         'poster.lowUrl',
@@ -89,6 +90,7 @@ export class ReservatService {
         'user.email',
         'movie.id',
         'movie.title',
+        'movie.slug',
         'movie.showtime',
         'poster.url',
         'poster.lowUrl',
@@ -97,7 +99,7 @@ export class ReservatService {
     return Q.getMany();
   }
 
-  async findOne(id: string, user: JwtPayload) {
+  async findOne(id: number, user: JwtPayload) {
     const reservat = await this.reservatRepo
       .createQueryBuilder('reservat')
       .where('reservat.id = :id AND reservat.userId = :userId', {
@@ -113,6 +115,7 @@ export class ReservatService {
         'reservat.seats',
         'movie.id',
         'movie.title',
+        'movie.slug',
         'movie.discription',
         'movie.showtime',
         'movie.seats',
@@ -128,7 +131,7 @@ export class ReservatService {
     return reservat;
   }
 
-  remove(id: string, userId: string) {
+  remove(id: number, userId: number) {
     return this.reservatRepo.manager.transaction(async (manager) => {
       const reservatRepo = manager.getRepository(Reservat);
       const movieRepo = manager.getRepository(Movie);
