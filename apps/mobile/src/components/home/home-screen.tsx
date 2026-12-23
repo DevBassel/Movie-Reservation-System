@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { SlidersHorizontal } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
@@ -20,6 +21,7 @@ const SEARCH_HEADER_HEIGHT = 60;
 const SCROLL_DIRECTION_THRESHOLD = 6;
 
 export function HomeScreen() {
+  const router = useRouter();
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<MovieFilters>({ category: null, showtime: 'all' });
@@ -162,7 +164,13 @@ export function HomeScreen() {
         ) : (
           <View className="gap-4">
             {movies.map((movie) => (
-              <MovieCard key={movie.id} movie={movie} />
+              <MovieCard
+                key={movie.id}
+                movie={movie}
+                onPress={() =>
+                  router.push({ pathname: '/movie/[id]', params: { id: String(movie.id) } })
+                }
+              />
             ))}
 
             {error ? (

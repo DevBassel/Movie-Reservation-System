@@ -19,6 +19,7 @@ export default function AppLayout() {
         contentStyle: { backgroundColor: navigationTheme.colors.background },
       }}>
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="movie/[id]" />
     </Stack>
   );
 }

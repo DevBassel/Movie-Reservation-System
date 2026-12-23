@@ -11,6 +11,7 @@ type ScreenProps = PropsWithChildren<{
   contentContainerClassName?: string;
   refreshing?: boolean;
   onRefresh?: () => void;
+  background?: ReactNode;
   header?: ReactNode;
   headerHeight?: number;
   onScroll?: ScrollViewProps['onScroll'];
@@ -23,6 +24,7 @@ export function Screen({
   contentContainerClassName,
   refreshing = false,
   onRefresh,
+  background,
   header,
   headerHeight = 0,
   onScroll,
@@ -40,6 +42,11 @@ export function Screen({
         paddingLeft: insets.left,
         paddingRight: insets.right,
       }}>
+      {background ? (
+        <View pointerEvents="none" className="absolute inset-0 overflow-hidden">
+          {background}
+        </View>
+      ) : null}
       {scroll ? (
         <View className="flex-1">
           {header ? (

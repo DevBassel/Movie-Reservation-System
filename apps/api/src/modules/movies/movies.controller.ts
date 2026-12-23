@@ -63,6 +63,7 @@ export class MoviesController {
     return this.moviesService.getSeatMap(id);
   }
 
+  @Public()
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.moviesService.findOne(id);
