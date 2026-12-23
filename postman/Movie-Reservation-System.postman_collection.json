@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "5b6f2a9e-6d0f-4a5e-9b1a-2f1c8d3e7a01",
     "name": "Movie Reservation System API",
-    "description": "NestJS REST API for Movie Reservation System. Base URL: {{baseUrl}} = http://localhost:3000/api/v1\n\nAuth: call **Auth > Login** (saves {{token}}) or **Auth > Login (Admin)** (saves {{adminToken}}). Protected routes use Bearer auth. Admin-only routes use {{adminToken}}.",
+    "description": "NestJS REST API for Movie Reservation System. Base URL: {{baseUrl}} = http://localhost:3000/api/v1\n\nSeat selection: orders take A1-style `seatLabels` and reserve seats for a 10-minute payment window; overdue orders are canceled by the expiry job. Prices/totals are decimal `numeric(10,2)` values, posters have good + low WebP variants, and payments use Stripe PaymentIntents with idempotency + webhook race handling.\n\nAuth: call **Auth > Login** (saves {{token}} and decodes {{userId}}) or **Auth > Login (Admin)** (saves {{adminToken}}). Protected routes use Bearer auth. Admin-only routes use {{adminToken}}. Admin login defaults come from {{adminEmail}} / {{adminPassword}} matching ADMIN_* in .env.\n\nTypical flow: Login (Admin) -> Create Category -> Create Movie -> Get Movie Seat Map (fills {{seatLabel1}}/{{seatLabel2}}) -> Login -> Create Order -> Pay Order (saves {{paymentId}}) -> Stripe webhook completes payment -> List My Reservations (saves {{reservatId}}).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -54,6 +54,31 @@
     {
       "key": "reservatId",
       "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "paymentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "seatLabel1",
+      "value": "A1",
+      "type": "string"
+    },
+    {
+      "key": "seatLabel2",
+      "value": "A2",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@example.com",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "change_me_admin_password",
       "type": "string"
     }
   ],
@@ -113,12 +138,27 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const setVar = (key, value) => {",
+                  "  pm.collectionVariables.set(key, String(value));",
+                  "  if (pm.environment.name) {",
+                  "    pm.environment.set(key, String(value));",
+                  "  }",
+                  "};",
                   "pm.test('status 200', function () {",
                   "  pm.response.to.have.status(200);",
                   "});",
                   "const body = pm.response.json();",
                   "if (body.access_token) {",
-                  "  pm.collectionVariables.set('token', body.access_token);",
+                  "  setVar('token', body.access_token);",
+                  "  try {",
+                  "    const encoded = body.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');",
+                  "    const padded = encoded.padEnd(encoded.length + ((4 - (encoded.length % 4)) % 4), '=');",
+                  "    const claims = JSON.parse(atob(padded));",
+                  "    const id = claims.id ?? claims.sub;",
+                  "    if (id) {",
+                  "      setVar('userId', id);",
+                  "    }",
+                  "  } catch (error) {}",
                   "}"
                 ]
               }
@@ -149,7 +189,7 @@
                 "login"
               ]
             },
-            "description": "Public. Returns { access_token } and saves it to collection variable {{token}}."
+            "description": "Public. Returns { access_token }, saves it to {{token}}, and decodes userId (claims.id ?? claims.sub) into {{userId}}."
           },
           "response": []
         },
@@ -161,12 +201,18 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const setVar = (key, value) => {",
+                  "  pm.collectionVariables.set(key, String(value));",
+                  "  if (pm.environment.name) {",
+                  "    pm.environment.set(key, String(value));",
+                  "  }",
+                  "};",
                   "pm.test('status 200', function () {",
                   "  pm.response.to.have.status(200);",
                   "});",
                   "const body = pm.response.json();",
                   "if (body.access_token) {",
-                  "  pm.collectionVariables.set('adminToken', body.access_token);",
+                  "  setVar('adminToken', body.access_token);",
                   "}"
                 ]
               }
@@ -180,7 +226,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@example.com\",\n  \"password\": \"adminpass123\"\n}",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -197,7 +243,7 @@
                 "login"
               ]
             },
-            "description": "Public. Uses admin seed credentials (ADMIN_EMAIL / ADMIN_PASSWORD from .env). Saves token to {{adminToken}}."
+            "description": "Public. Logs in using {{adminEmail}} / {{adminPassword}} (set these to ADMIN_EMAIL / ADMIN_PASSWORD from apps/api/.env or the demo seed credentials). Saves token to {{adminToken}}."
           },
           "response": []
         }
@@ -340,11 +386,11 @@
                 {
                   "key": "type",
                   "value": "up",
-                  "description": "up = promote to admin, dwon (typo in enum) = demote to user"
+                  "description": "up = promote to admin, down = demote to user"
                 }
               ]
             },
-            "description": "Admin only. type query: `up` or `dwon` (note the typo in SetAdminType)."
+            "description": "Admin only. type query: `up` (promote to admin) or `down` (demote to user)."
           },
           "response": []
         },
@@ -390,9 +436,15 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const setVar = (key, value) => {",
+                  "  pm.collectionVariables.set(key, String(value));",
+                  "  if (pm.environment.name) {",
+                  "    pm.environment.set(key, String(value));",
+                  "  }",
+                  "};",
                   "const body = pm.response.json();",
                   "if (body.id) {",
-                  "  pm.collectionVariables.set('categoryId', String(body.id));",
+                  "  setVar('categoryId', body.id);",
                   "}"
                 ]
               }
@@ -550,9 +602,15 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const setVar = (key, value) => {",
+                  "  pm.collectionVariables.set(key, String(value));",
+                  "  if (pm.environment.name) {",
+                  "    pm.environment.set(key, String(value));",
+                  "  }",
+                  "};",
                   "const body = pm.response.json();",
                   "if (body.id) {",
-                  "  pm.collectionVariables.set('movieId', String(body.id));",
+                  "  setVar('movieId', body.id);",
                   "}"
                 ]
               }
@@ -600,8 +658,13 @@
                   "type": "text"
                 },
                 {
-                  "key": "seats",
-                  "value": "100",
+                  "key": "rows",
+                  "value": "5",
+                  "type": "text"
+                },
+                {
+                  "key": "seatsPerRow",
+                  "value": "20",
                   "type": "text"
                 },
                 {
@@ -620,7 +683,7 @@
                 "movies"
               ]
             },
-            "description": "Admin only. multipart/form-data. Field `poster` is an image file (resized to webp 1000px and uploaded to Cloudflare R2). Saves returned id to {{movieId}}."
+            "description": "Admin only. multipart/form-data. Field `poster` is an image file resized to two WebP variants (1000px good + 300px low) and uploaded to Cloudflare R2. Provide either `seats` or both `rows` + `seatsPerRow` (capacity = rows * seatsPerRow; `seats` alone rounds up to full rows of 10). Saves returned id to {{movieId}}."
           },
           "response": []
         },
@@ -679,6 +742,48 @@
           "response": []
         },
         {
+          "name": "Get Movie Seat Map",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const setVar = (key, value) => {",
+                  "  pm.collectionVariables.set(key, String(value));",
+                  "  if (pm.environment.name) {",
+                  "    pm.environment.set(key, String(value));",
+                  "  }",
+                  "};",
+                  "const body = pm.response.json();",
+                  "const available = (body.seats || []).filter(function (seat) { return seat.status === 'available'; });",
+                  "if (available.length >= 2) {",
+                  "  setVar('seatLabel1', available[0].label);",
+                  "  setVar('seatLabel2', available[1].label);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/movies/{{movieId}}/seats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "movies",
+                "{{movieId}}",
+                "seats"
+              ]
+            },
+            "description": "Authenticated. Returns seat grid: { movieId, rows, seatsPerRow, seats: [{ label, row, column, status: available|pending|reserved }] }. Saves the first two available labels to {{seatLabel1}} / {{seatLabel2}} for Create Order."
+          },
+          "response": []
+        },
+        {
           "name": "Get Movie",
           "request": {
             "method": "GET",
@@ -714,7 +819,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Inception\",\n  \"discription\": \"Updated description.\",\n  \"categoryId\": {{categoryId}},\n  \"price\": 15,\n  \"showtime\": \"2027-01-02T18:00:00.000Z\",\n  \"seats\": 120\n}",
+              "raw": "{\n  \"title\": \"Inception\",\n  \"discription\": \"Updated description.\",\n  \"categoryId\": {{categoryId}},\n  \"price\": 15,\n  \"showtime\": \"2027-01-02T18:00:00.000Z\",\n  \"rows\": 6,\n  \"seatsPerRow\": 20\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -731,7 +836,7 @@
                 "{{movieId}}"
               ]
             },
-            "description": "Admin only. Partial update (all fields optional). Title change regenerates slug."
+            "description": "Admin only. Partial update (all fields optional). Title change regenerates slug. Layout changes are rejected (409) if active pending/reserved seats fall outside the new layout or capacity shrinks below active bookings."
           },
           "response": []
         },
@@ -771,7 +876,7 @@
                 "poster"
               ]
             },
-            "description": "Admin only. multipart/form-data with field `poster`. Uploads new poster, deletes old one from R2."
+            "description": "Admin only. multipart/form-data with field `poster`. Uploads new good + low WebP variants to R2 and deletes the old variants after success."
           },
           "response": []
         },
@@ -817,9 +922,15 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "const setVar = (key, value) => {",
+                  "  pm.collectionVariables.set(key, String(value));",
+                  "  if (pm.environment.name) {",
+                  "    pm.environment.set(key, String(value));",
+                  "  }",
+                  "};",
                   "const body = pm.response.json();",
                   "if (body.id) {",
-                  "  pm.collectionVariables.set('orderId', String(body.id));",
+                  "  setVar('orderId', body.id);",
                   "}"
                 ]
               }
@@ -830,7 +941,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"movieId\": {{movieId}},\n  \"seats\": 2\n}",
+              "raw": "{\n  \"movieId\": {{movieId}},\n  \"seatLabels\": [\"{{seatLabel1}}\", \"{{seatLabel2}}\"]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -846,7 +957,7 @@
                 "order"
               ]
             },
-            "description": "Authenticated. Creates pending order, checks showtime not passed, seat availability, duplicate active order. Sends create-order email. Saves id to {{orderId}}."
+            "description": "Authenticated. Requires movieId and A1-style seatLabels. Transaction locks the movie row, rejects duplicate active orders / taken seats (409), missing movies (404), passed showtimes (410), and insufficient capacity (400). Creates pending order with total=price*seats and 10-minute expiresAt, sends create-order email, and saves id to {{orderId}}."
           },
           "response": []
         },
@@ -912,7 +1023,7 @@
                 "{{orderId}}"
               ]
             },
-            "description": "Authenticated. Refunds Stripe payment if present, removes reservation and deletes order."
+            "description": "Authenticated. Refunds/cancels Stripe payment if present, removes linked reservation (releasing seats) and deletes the order."
           },
           "response": []
         }
@@ -945,9 +1056,29 @@
                 "pay"
               ]
             },
-            "description": "Authenticated. Creates Stripe PaymentIntent for order total * 100 and returns { paymentId, amount, client_secret }."
+            "description": "Authenticated, user-scoped. Rejects successed/canceled/expired orders, reuses matching existing PaymentIntent, or creates a Stripe PaymentIntent for Math.round(total * 100) usd with metadata { orderId, userId, email } and idempotency key payment-intent-{{orderId}}. Returns { paymentId, amount, client_secret } and saves paymentId."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const setVar = (key, value) => {",
+                  "  pm.collectionVariables.set(key, String(value));",
+                  "  if (pm.environment.name) {",
+                  "    pm.environment.set(key, String(value));",
+                  "  }",
+                  "};",
+                  "const body = pm.response.json();",
+                  "if (body.paymentId) {",
+                  "  setVar('paymentId', body.paymentId);",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Stripe Webhook (public)",
@@ -969,7 +1100,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"type\": \"payment_intent.succeeded\",\n  \"data\": {\n    \"object\": {\n      \"id\": \"pi_example\",\n      \"metadata\": {\n        \"orderId\": \"{{orderId}}\",\n        \"userId\": \"{{userId}}\"\n      }\n    }\n  }\n}",
+              "raw": "{\n  \"type\": \"payment_intent.succeeded\",\n  \"data\": {\n    \"object\": {\n      \"id\": \"pi_example\",\n      \"metadata\": {\n        \"orderId\": \"{{orderId}}\",\n        \"userId\": \"{{userId}}\",\n        \"email\": \"test@example.com\"\n      }\n    }\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -986,7 +1117,7 @@
                 "webhook"
               ]
             },
-            "description": "Public. Verifies stripe-signature against STRIPE_WEBHOOK_SK using rawBody. Normally called by Stripe CLI, not manually. Events: payment_intent.succeeded / payment_intent.payment_failed / payment_intent.canceled."
+            "description": "Public. Verifies stripe-signature against STRIPE_WEBHOOK_SK using rawBody. Normally forwarded by Stripe CLI, not called manually. payment_intent.succeeded creates the seat-level reservation and marks the order successed (idempotent; expired orders are canceled + refunded); payment_intent.payment_failed marks pending -> failed; payment_intent.canceled marks pending/failed -> canceled. Stale events for already-finalized orders are ignored."
           },
           "response": []
         }
@@ -1009,9 +1140,29 @@
                 "reservat"
               ]
             },
-            "description": "Authenticated. Reservations of current user with movie summary."
+            "description": "Authenticated. Reservations of current user with movie summary, seatLabels, and public good/low poster URLs. Saves the first returned id to {{reservatId}}."
           },
-          "response": []
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const setVar = (key, value) => {",
+                  "  pm.collectionVariables.set(key, String(value));",
+                  "  if (pm.environment.name) {",
+                  "    pm.environment.set(key, String(value));",
+                  "  }",
+                  "};",
+                  "const body = pm.response.json();",
+                  "if (Array.isArray(body) && body.length) {",
+                  "  setVar('reservatId', body[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Get Reservation",
@@ -1028,7 +1179,7 @@
                 "{{reservatId}}"
               ]
             },
-            "description": "Authenticated. Reservation with movie details; only own reservations."
+            "description": "Authenticated. Reservation with movie details, seatLabels, and public poster URLs; only own reservations."
           },
           "response": []
         }

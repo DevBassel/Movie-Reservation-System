@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class ChangeMoviePriceAndOrderTotalToDecimal1798020000000
-  implements MigrationInterface
-{
+export class ChangeMoviePriceAndOrderTotalToDecimal1798020000000 implements MigrationInterface {
   name = 'ChangeMoviePriceAndOrderTotalToDecimal1798020000000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

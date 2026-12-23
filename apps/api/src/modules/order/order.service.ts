@@ -222,31 +222,45 @@ export class OrderService {
 
       if (!overdueOrders.length) break;
 
-      for (const order of overdueOrders) {
-        try {
-          await this.markCanceled(order.id);
-        } catch (error) {
-          if (
-            error instanceof ConflictException ||
-            error instanceof NotFoundException
-          )
-            continue;
-          throw error;
-        }
+      const orderIds = overdueOrders.map((order) => order.id);
+      const result = await this.orderRepo.update(
+        { id: In(orderIds), status: In(PAYABLE_ORDER_STATUSES) },
+        { status: OrderStatus.CANCELED },
+      );
+      const affected = result.affected ?? 0;
+      expiredCount += affected;
 
-        expiredCount += 1;
+      // Only cancel payments for orders we actually canceled in this batch
+      // (a concurrent webhook may have moved one to SUCCESSED meanwhile).
+      let canceledOrders = overdueOrders;
+      if (affected < overdueOrders.length) {
+        canceledOrders = affected
+          ? await this.orderRepo.find({
+              where: { id: In(orderIds), status: OrderStatus.CANCELED },
+              select: ['id', 'paymentId'],
+            })
+          : [];
+      }
 
-        if (order.paymentId) {
+      const paymentIds = canceledOrders
+        .map((order) => order.paymentId)
+        .filter(Boolean);
+
+      await Promise.all(
+        paymentIds.map(async (paymentId) => {
           try {
-            await this.paymentService.cancelPayment(order.paymentId);
+            await this.paymentService.cancelPayment(paymentId);
           } catch (error) {
+            const order = canceledOrders.find(
+              (candidate) => candidate.paymentId === paymentId,
+            );
             console.error(
-              `failed to cancel payment ${order.paymentId} for expired order ${order.id}`,
+              `failed to cancel payment ${paymentId} for expired order ${order?.id}`,
               error?.message ?? error,
             );
           }
-        }
-      }
+        }),
+      );
 
       if (overdueOrders.length < batchSize) break;
     }

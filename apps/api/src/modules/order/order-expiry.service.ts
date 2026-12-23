@@ -9,7 +9,7 @@ export class OrderExpiryService implements OnModuleInit, OnModuleDestroy {
   constructor(private readonly orderService: OrderService) {}
 
   onModuleInit() {
-    this.job = schedule.scheduleJob('* * * * *', () => {
+    this.job = schedule.scheduleJob('*/10 * * * *', () => {
       void this.expireOrders();
     });
   }
