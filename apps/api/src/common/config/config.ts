@@ -36,4 +36,9 @@ export const ConfigEnv = (): IENV => ({
     bucket: process.env.R2_BUCKET!,
     publicUrl: process.env.R2_PUBLIC_URL!,
   },
+  admin: {
+    name: process.env.ADMIN_NAME,
+    email: process.env.ADMIN_EMAIL,
+    password: process.env.ADMIN_PASSWORD,
+  },
 });

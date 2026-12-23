@@ -41,6 +41,12 @@ export interface IR2 {
   publicUrl: string;
 }
 
+export interface IAdmin {
+  name?: string;
+  email?: string;
+  password?: string;
+}
+
 export interface IENV {
   app: IAPP;
   db: IDB;
@@ -48,4 +54,5 @@ export interface IENV {
   stripe: IStripe;
   email: IEmail;
   r2: IR2;
+  admin: IAdmin;
 }

@@ -115,6 +115,21 @@ export class EnvironmentVariables {
 
   @IsUrl({ require_protocol: true, require_tld: false })
   R2_PUBLIC_URL: string;
+
+  // Admin seed
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  ADMIN_NAME?: string;
+
+  @IsOptional()
+  @IsEmail()
+  ADMIN_EMAIL?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  ADMIN_PASSWORD?: string;
 }
 
 export function validateEnv(

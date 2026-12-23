@@ -80,4 +80,28 @@ export class UsersService {
   remove(id: number) {
     return this.userRepo.delete({ id });
   }
+
+  async seedAdmin(admin: {
+    name?: string;
+    email?: string;
+    password?: string;
+  }) {
+    if (!admin?.name || !admin?.email || !admin?.password) return;
+
+    const existing = await this.findOne({ email: admin.email });
+    if (existing) return;
+
+    const password = await hash(admin.password, 10);
+    try {
+      await this.userRepo.save({
+        name: admin.name,
+        email: admin.email,
+        password,
+        role: RoleType.ADMIN,
+      });
+    } catch (error) {
+      // another instance may have seeded the admin concurrently
+      if (error.code !== '23505') throw error;
+    }
+  }
 }

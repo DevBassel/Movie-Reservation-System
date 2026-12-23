@@ -34,6 +34,7 @@ const values = {
   delete: jest.fn(),
   findOne: jest.fn(),
   findAll: jest.fn(),
+  save: jest.fn(),
 };
 export async function RootTestingModule(): Promise<TestingModule> {
   return await Test.createTestingModule({

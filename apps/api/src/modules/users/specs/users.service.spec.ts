@@ -77,4 +77,39 @@ describe('UsersService', () => {
     jest.spyOn(service, 'remove').mockResolvedValue(result);
     expect(await service.remove(USER.id)).toStrictEqual(result);
   });
+
+  it('seedAdmin skips when env values are missing', async () => {
+    const saveSpy = jest.spyOn(userRepo, 'save');
+    await service.seedAdmin({ name: 'Admin' });
+    expect(saveSpy).not.toHaveBeenCalled();
+  });
+
+  it('seedAdmin skips when admin already exists', async () => {
+    jest.spyOn(service, 'findOne').mockResolvedValue(USER);
+    const saveSpy = jest.spyOn(userRepo, 'save');
+    await service.seedAdmin({
+      name: 'Admin',
+      email: USER.email,
+      password: 'admin-password',
+    });
+    expect(saveSpy).not.toHaveBeenCalled();
+  });
+
+  it('seedAdmin creates admin when missing', async () => {
+    jest.spyOn(service, 'findOne').mockResolvedValue(null);
+    const saveSpy = jest.spyOn(userRepo, 'save').mockResolvedValue(USER);
+    await service.seedAdmin({
+      name: 'Admin',
+      email: 'admin@example.com',
+      password: 'admin-password',
+    });
+    expect(saveSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Admin',
+        email: 'admin@example.com',
+        role: RoleType.ADMIN,
+        password: expect.not.stringMatching(/^admin-password$/),
+      }),
+    );
+  });
 });

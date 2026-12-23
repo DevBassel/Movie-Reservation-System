@@ -8,5 +8,4 @@ const { db } = ConfigEnv();
 
 export default new DataSource({
   ...buildDataSourceOptions(db),
-  logging: true,
 });

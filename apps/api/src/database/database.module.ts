@@ -13,8 +13,6 @@ import { buildDataSourceOptions } from './data-source-options';
         return {
           ...buildDataSourceOptions(db),
           autoLoadEntities: true,
-
-          logging: true,
         };
       },
     }),

@@ -159,6 +159,7 @@ Defined in `env.d.ts` and README:
 | Stripe | `STRIPE_SK`, `STRIPE_PK`, `STRIPE_WEBHOOK_SK` |
 | Email | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` (optional), `SMTP_USER` (optional), `SMTP_PASSWORD` (optional) |
 | R2 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL` (`R2_PUBLIC_URL` validated as URL) |
+| Admin seed | `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (optional; when all set, `UsersModule.onModuleInit` creates the admin if that email does not exist) |
 
 `PORT`, `HOST` and `JWT_EXPIRES_IN` are optional; all other env vars are required by `src/common/config/env.validation.ts` (class-validator `EnvironmentVariables` schema, validated on `ConfigModule` boot).
 
@@ -169,6 +170,7 @@ Defined in `env.d.ts` and README:
 - `stripe`: `{ secretKey, publishableKey, webhookSecret }`
 - `email`: `{ user, secret }`
 - `r2`: `{ accountId, accessKeyId, secretAccessKey, bucket, publicUrl }` — consumed by `R2Service`
+- `admin`: `{ name, email, password }` — consumed by `UsersModule.onModuleInit` to seed an admin user if missing
 
 Other modules (`payment`, `emails`) still read `process.env.*` directly; new code should prefer `ConfigService<IENV>` / `ConfigEnv()`.
 

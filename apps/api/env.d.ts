@@ -31,6 +31,10 @@ declare global {
       R2_SECRET_ACCESS_KEY: string;
       R2_BUCKET: string;
       R2_PUBLIC_URL: string;
+      // admin seed
+      ADMIN_NAME?: string;
+      ADMIN_EMAIL?: string;
+      ADMIN_PASSWORD?: string;
     }
   }
 }

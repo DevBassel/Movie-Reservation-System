@@ -29,6 +29,9 @@ describe('ConfigEnv', () => {
       R2_SECRET_ACCESS_KEY: 'test-secret-access-key',
       R2_BUCKET: 'movie-reservation',
       R2_PUBLIC_URL: 'https://pub-test.r2.dev',
+      ADMIN_NAME: 'Admin',
+      ADMIN_EMAIL: 'admin@example.com',
+      ADMIN_PASSWORD: 'admin-password',
     };
   });
 
@@ -73,6 +76,11 @@ describe('ConfigEnv', () => {
       secretAccessKey: 'test-secret-access-key',
       bucket: 'movie-reservation',
       publicUrl: 'https://pub-test.r2.dev',
+    });
+    expect(config.admin).toEqual({
+      name: 'Admin',
+      email: 'admin@example.com',
+      password: 'admin-password',
     });
   });
 

@@ -51,3 +51,18 @@ The app previously used `synchronize: true`. The initial migration uses plain `C
 - baseline the applied migration manually after verifying schema parity (`INSERT` its name into the `migrations` table).
 
 Do not point `migration:generate` at a database whose schema differs unintentionally; review generated SQL before running it.
+
+## Seeding
+
+Run migrations first, then seed the full demo dataset (12 genres, 28 movies, 7 users, and 25 orders covering `pending`, `successed`, `failed`, and `canceled`; successful orders also create reservats and update `movie.reservs`):
+
+```bash
+# Seed source (idempotent: categories updated by slug; existing movies/users/orders skipped)
+pnpm --filter movie_reservation_api seed
+
+# Seed compiled build
+pnpm --filter movie_reservation_api build
+pnpm --filter movie_reservation_api seed:prod
+```
+
+Seed data lives in `src/database/seeds/seed-data.ts`; the runner is `src/database/seeds/seed.ts`. All seeded accounts use password `Demo@12345` (the seeded admin is `admin@example.com` unless `ADMIN_NAME`/`ADMIN_EMAIL`/`ADMIN_PASSWORD` override it). Showtimes are scheduled relative to the seed run (upcoming dates, 18:00 and 21:00) so orders remain bookable. Posters use public TMDB image URLs and synthetic `cloudId` keys; replace them through the admin poster upload endpoint if you need R2-hosted assets. Seeded orders intentionally leave `paymentId` empty because no real Stripe PaymentIntents exist.
