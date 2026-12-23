@@ -13,6 +13,7 @@ export const NotifyReservatTemp = (reservat: Reservat) => {
     posterUrl: reservat.movie?.poster?.url,
     showtime: reservat.movie?.showtime,
     seats: reservat.seats,
+    seatLabels: reservat.seatLabels?.join(', ') || undefined,
     reservationId: reservat.id,
   });
 };

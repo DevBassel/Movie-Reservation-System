@@ -1,10 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { ReservatService } from '../reservat.service';
 import { Reservat } from '../entities/reservat.entity';
 import { Movie } from '../../movies/entities/movie.entity';
 import type { JwtPayload } from '../../auth/dto/jwt-payload.dto';
+import { MediaService } from '../../media/media.service';
 
 const USER: JwtPayload = {
   id: 1,
@@ -20,6 +25,7 @@ const RESERVAT = {
   movieId: MOVIE_ID,
   userId: USER.id,
   seats: 2,
+  seatLabels: ['A1', 'A2'],
   createdAt: new Date(),
 } as Reservat;
 
@@ -34,6 +40,7 @@ describe('ReservatService', () => {
       createQueryBuilder: jest.fn(),
       create: jest.fn(),
       save: jest.fn(),
+      find: jest.fn(),
       findOne: jest.fn(),
       delete: jest.fn(),
     };
@@ -54,6 +61,12 @@ describe('ReservatService', () => {
       providers: [
         ReservatService,
         { provide: getRepositoryToken(Reservat), useValue: reservatRepo },
+        {
+          provide: MediaService,
+          useValue: {
+            withPublicMoviePoster: jest.fn((entity) => entity),
+          },
+        },
       ],
     }).compile();
 
@@ -68,15 +81,18 @@ describe('ReservatService', () => {
     it('locks movie row, increments reservs by seats, and creates reservation', async () => {
       movieRepo.findOne.mockResolvedValue({
         id: MOVIE_ID,
+        rows: 1,
+        seatsPerRow: 10,
         seats: 10,
         reservs: 3,
       });
+      reservatRepo.find.mockResolvedValue([]);
       movieRepo.save.mockImplementation(async (movie) => movie);
       reservatRepo.create.mockImplementation((data) => data);
       reservatRepo.save.mockResolvedValue(RESERVAT);
 
       const result = await service.create(
-        { movieId: MOVIE_ID, seats: 2 },
+        { movieId: MOVIE_ID, seatLabels: ['A1', 'A2'] },
         USER.id,
       );
 
@@ -87,19 +103,65 @@ describe('ReservatService', () => {
       expect(movieRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ reservs: 5 }),
       );
-      expect(reservatRepo.save).toHaveBeenCalled();
+      expect(reservatRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          seats: 2,
+          seatLabels: ['A1', 'A2'],
+        }),
+      );
       expect(result).toBe(RESERVAT);
+    });
+
+    it('rejects seats that are already reserved', async () => {
+      movieRepo.findOne.mockResolvedValue({
+        id: MOVIE_ID,
+        rows: 1,
+        seatsPerRow: 10,
+        seats: 10,
+        reservs: 3,
+      });
+      reservatRepo.find.mockResolvedValue([{ id: 1, seatLabels: ['A2'] }]);
+
+      await expect(
+        service.create(
+          { movieId: MOVIE_ID, seatLabels: ['A1', 'A2'] },
+          USER.id,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(movieRepo.save).not.toHaveBeenCalled();
+      expect(reservatRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects seats outside the movie layout', async () => {
+      movieRepo.findOne.mockResolvedValue({
+        id: MOVIE_ID,
+        rows: 1,
+        seatsPerRow: 10,
+        seats: 10,
+        reservs: 3,
+      });
+
+      await expect(
+        service.create({ movieId: MOVIE_ID, seatLabels: ['B1'] }, USER.id),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(reservatRepo.save).not.toHaveBeenCalled();
     });
 
     it('rejects when not enough seats remain', async () => {
       movieRepo.findOne.mockResolvedValue({
         id: MOVIE_ID,
+        rows: 1,
+        seatsPerRow: 10,
         seats: 10,
         reservs: 9,
       });
+      reservatRepo.find.mockResolvedValue([]);
 
       await expect(
-        service.create({ movieId: MOVIE_ID, seats: 2 }, USER.id),
+        service.create(
+          { movieId: MOVIE_ID, seatLabels: ['A1', 'A2'] },
+          USER.id,
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(movieRepo.save).not.toHaveBeenCalled();
       expect(reservatRepo.save).not.toHaveBeenCalled();
@@ -109,7 +171,10 @@ describe('ReservatService', () => {
       movieRepo.findOne.mockResolvedValue(null);
 
       await expect(
-        service.create({ movieId: MOVIE_ID, seats: 2 }, USER.id),
+        service.create(
+          { movieId: MOVIE_ID, seatLabels: ['A1', 'A2'] },
+          USER.id,
+        ),
       ).rejects.toBeInstanceOf(NotFoundException);
     });
   });

@@ -14,11 +14,13 @@ import {
 } from 'typeorm';
 import { OrderStatus } from '../enums/order-status.enum';
 import { Reservat } from 'src/modules/reservat/entities/reservat.entity';
+import { decimalTransformer } from 'src/common/utils/decimal.transformer';
 
 @Entity()
 @Index('IDX_order_userId', ['userId'])
 @Index('IDX_order_movieId', ['movieId'])
 @Index('IDX_order_status', ['status'])
+@Index('IDX_order_status_expiresAt', ['status', 'expiresAt'])
 @Index('UQ_order_active_user_movie', ['userId', 'movieId'], {
   unique: true,
   where: `"status" IN ('pending', 'successed')`,
@@ -50,7 +52,11 @@ export class Order {
   @Column({ enum: OrderStatus, default: OrderStatus.PENDING })
   status: OrderStatus;
 
-  @Column()
+  @Column('numeric', {
+    precision: 10,
+    scale: 2,
+    transformer: decimalTransformer,
+  })
   total: number;
 
   @Column({ nullable: true })
@@ -58,6 +64,12 @@ export class Order {
 
   @Column()
   seats: number;
+
+  @Column('text', { array: true, default: '{}' })
+  seatLabels: string[];
+
+  @Column({ nullable: true })
+  expiresAt: Date | null;
 
   @OneToOne(() => Reservat, {
     createForeignKeyConstraints: false,

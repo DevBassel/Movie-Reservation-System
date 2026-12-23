@@ -35,6 +35,10 @@ describe('MoviesController', () => {
     expect(controller.findOne).toBeDefined();
   });
 
+  it('get seat map endpoint should be defined', () => {
+    expect(controller.getSeatMap).toBeDefined();
+  });
+
   it('delete  movie  endpoint should be defined', () => {
     expect(controller.remove).toBeDefined();
   });

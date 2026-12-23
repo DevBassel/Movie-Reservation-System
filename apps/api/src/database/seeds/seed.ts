@@ -10,6 +10,11 @@ import { OrderStatus } from '../../modules/order/enums/order-status.enum';
 import { Reservat } from '../../modules/reservat/entities/reservat.entity';
 import { User } from '../../modules/users/entities/user.entity';
 import {
+  DEFAULT_SEATS_PER_ROW,
+  generateSeatLabels,
+} from '../../modules/movies/utils/seat-layout';
+import { PAYMENT_WINDOW_MINUTES } from '../../modules/order/order.constants';
+import {
   CATEGORY_SEEDS,
   MOVIE_SEEDS,
   MovieSeed,
@@ -60,6 +65,49 @@ export async function seedDatabase(
     const moviesBySlug = new Map<string, Movie>();
     const usersByEmail = new Map<string, User>();
     const passwordHashes = new Map<string, string>();
+    const usedSeatLabelsByMovie = new Map<number, Set<string>>();
+
+    const getUsedSeatLabels = (movieId: number) => {
+      let used = usedSeatLabelsByMovie.get(movieId);
+      if (!used) {
+        used = new Set<string>();
+        usedSeatLabelsByMovie.set(movieId, used);
+      }
+      return used;
+    };
+
+    for (const reservat of await reservatRepo.find({
+      select: ['movieId', 'seatLabels'],
+    })) {
+      const used = getUsedSeatLabels(reservat.movieId);
+      (reservat.seatLabels ?? []).forEach((label) => used.add(label));
+    }
+    for (const order of await orderRepo.find({
+      select: ['movieId', 'seatLabels'],
+    })) {
+      const used = getUsedSeatLabels(order.movieId);
+      (order.seatLabels ?? []).forEach((label) => used.add(label));
+    }
+
+    const allocateSeatLabels = (movie: Movie, seats: number) => {
+      const layout = {
+        rows: movie.rows,
+        seatsPerRow: movie.seatsPerRow,
+      };
+      const used = getUsedSeatLabels(movie.id);
+      const seatLabels = generateSeatLabels(layout)
+        .filter((label) => !used.has(label))
+        .slice(0, seats);
+
+      if (seatLabels.length < seats) {
+        throw new Error(
+          `Not enough available seats on movie "${movie.slug}" for ${seats} seats`,
+        );
+      }
+
+      seatLabels.forEach((label) => used.add(label));
+      return seatLabels;
+    };
 
     const hashPassword = async (password: string) => {
       const cached = passwordHashes.get(password);
@@ -117,6 +165,7 @@ export async function seedDatabase(
       );
       result.mediaCreated += 1;
 
+      const rows = Math.ceil(movieSeed.seats / DEFAULT_SEATS_PER_ROW);
       const movie = await movieRepo.save(
         movieRepo.create({
           title: movieSeed.title,
@@ -125,7 +174,9 @@ export async function seedDatabase(
           showtime: resolveShowtime(movieSeed),
           categoryId: category.id,
           poster,
-          seats: movieSeed.seats,
+          rows,
+          seatsPerRow: DEFAULT_SEATS_PER_ROW,
+          seats: rows * DEFAULT_SEATS_PER_ROW,
           price: movieSeed.price,
           reservs: 0,
         }),
@@ -195,6 +246,13 @@ export async function seedDatabase(
         continue;
       }
 
+      const seatLabels = allocateSeatLabels(movie, orderSeed.seats);
+      const expiresAt =
+        orderSeed.status === OrderStatus.PENDING ||
+        orderSeed.status === OrderStatus.FAILED
+          ? new Date(Date.now() + PAYMENT_WINDOW_MINUTES * 60 * 1000)
+          : null;
+
       let reservat: Reservat | null = null;
       if (orderSeed.status === OrderStatus.SUCCESSED) {
         reservat = await reservatRepo.save(
@@ -202,6 +260,7 @@ export async function seedDatabase(
             userId: user.id,
             movieId: movie.id,
             seats: orderSeed.seats,
+            seatLabels,
           }),
         );
         movie.reservs += orderSeed.seats;
@@ -215,8 +274,10 @@ export async function seedDatabase(
           movieId: movie.id,
           status: orderSeed.status,
           seats: orderSeed.seats,
+          seatLabels,
           total: movie.price * orderSeed.seats,
           reservatId: reservat?.id ?? null,
+          expiresAt,
         }),
       );
       result.ordersCreated += 1;

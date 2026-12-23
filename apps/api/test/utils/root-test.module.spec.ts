@@ -16,6 +16,7 @@ import { MoviesController } from 'src/modules/movies/movies.controller';
 import { MoviesService } from 'src/modules/movies/movies.service';
 import { Order } from 'src/modules/order/entities/order.entity';
 import { OrderController } from 'src/modules/order/order.controller';
+import { OrderExpiryService } from 'src/modules/order/order-expiry.service';
 import { OrderService } from 'src/modules/order/order.service';
 import { PaymentController } from 'src/modules/payment/payment.controller';
 import { PaymentService } from 'src/modules/payment/payment.service';
@@ -33,6 +34,7 @@ const values = {
   update: jest.fn(),
   delete: jest.fn(),
   findOne: jest.fn(),
+  find: jest.fn(),
   findAll: jest.fn(),
   save: jest.fn(),
 };
@@ -49,6 +51,7 @@ export async function RootTestingModule(): Promise<TestingModule> {
     ],
     providers: [
       OrderService,
+      OrderExpiryService,
       MediaService,
       PaymentService,
       {
@@ -86,6 +89,7 @@ export async function RootTestingModule(): Promise<TestingModule> {
           uploadFile: jest.fn(),
           uploadBuffer: jest.fn(),
           deleteFile: jest.fn(),
+          getPublicUrl: jest.fn((path: string) => path),
         },
       },
       AuthService,

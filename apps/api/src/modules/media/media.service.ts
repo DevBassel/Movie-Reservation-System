@@ -28,6 +28,42 @@ export class MediaService {
       .toBuffer();
   }
 
+  private toStoredPath(key: string) {
+    return `/${key.replace(/^\/+/, '')}`;
+  }
+
+  toPublicMedia(media?: Media | null) {
+    if (!media) return media;
+
+    return {
+      ...media,
+      url: this.r2Service.getPublicUrl(media.url),
+      lowUrl: media.lowUrl
+        ? this.r2Service.getPublicUrl(media.lowUrl)
+        : media.lowUrl,
+    };
+  }
+
+  withPublicPoster<T extends { poster?: Media | null }>(entity: T): T {
+    if (!entity?.poster) return entity;
+
+    return {
+      ...entity,
+      poster: this.toPublicMedia(entity.poster),
+    };
+  }
+
+  withPublicMoviePoster<T extends { movie?: { poster?: Media | null } | null }>(
+    entity: T,
+  ): T {
+    if (!entity?.movie) return entity;
+
+    return {
+      ...entity,
+      movie: this.withPublicPoster(entity.movie),
+    };
+  }
+
   async create(file: BufferedUpload) {
     if (!file?.buffer?.length) {
       throw new BadRequestException('movie poster should be provided');
@@ -58,10 +94,10 @@ export class MediaService {
 
       return await this.mediaRepo.save({
         cloudId: goodUpload.name,
-        url: goodUpload.url,
+        url: this.toStoredPath(goodUpload.name),
         format: file.mimetype,
         lowCloudId: lowUpload.name,
-        lowUrl: lowUpload.url,
+        lowUrl: this.toStoredPath(lowUpload.name),
       });
     } catch (error) {
       await Promise.all(

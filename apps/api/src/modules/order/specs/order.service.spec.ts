@@ -7,6 +7,7 @@ import {
 import { OrderService } from '../order.service';
 import { Order } from '../entities/order.entity';
 import { Movie } from '../../movies/entities/movie.entity';
+import { Reservat } from '../../reservat/entities/reservat.entity';
 import { OrderStatus } from '../enums/order-status.enum';
 import { CreateOrderDto } from '../dto/create-order.dto';
 import type { JwtPayload } from '../../auth/dto/jwt-payload.dto';
@@ -20,7 +21,7 @@ const USER: JwtPayload = {
 
 const ORDER_MOCK: CreateOrderDto = {
   movieId: 2,
-  seats: 2,
+  seatLabels: ['A3', 'A4'],
 };
 
 const MOVIE = {
@@ -28,18 +29,24 @@ const MOVIE = {
   title: 'Movie',
   discription: 'Description',
   showtime: new Date(Date.now() + 60 * 60 * 1000),
+  rows: 1,
+  seatsPerRow: 10,
   seats: 10,
   reservs: 2,
   price: 20,
   poster: { url: 'https://example.com/poster.webp' },
 } as unknown as Movie;
 
+const EXPIRES_AT = new Date(Date.now() + 10 * 60 * 1000);
+
 const ORDER = {
   id: 3,
   movieId: ORDER_MOCK.movieId,
   userId: USER.id,
   total: 40,
-  seats: ORDER_MOCK.seats,
+  seats: ORDER_MOCK.seatLabels.length,
+  seatLabels: ORDER_MOCK.seatLabels,
+  expiresAt: EXPIRES_AT,
   status: OrderStatus.PENDING,
   paymentId: null,
   reservatId: null,
@@ -51,14 +58,26 @@ describe('OrderService', () => {
   let service: OrderService;
   let orderRepo: any;
   let movieRepo: any;
+  let reservatRepo: any;
   let manager: any;
   let paymentService: any;
   let reservatService: any;
   let emailsService: any;
+  let mediaService: any;
+
+  const mockSeatLookups = (
+    pendingOrders: any[] = [],
+    reservats: any[] = [],
+  ) => {
+    orderRepo.find
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(pendingOrders);
+    reservatRepo.find.mockResolvedValueOnce(reservats);
+  };
 
   beforeEach(async () => {
     orderRepo = {
-      existsBy: jest.fn(),
+      find: jest.fn(),
       createQueryBuilder: jest.fn(),
       create: jest.fn(),
       save: jest.fn(),
@@ -70,23 +89,30 @@ describe('OrderService', () => {
       findOne: jest.fn(),
       save: jest.fn(),
     };
+    reservatRepo = {
+      find: jest.fn(),
+    };
     manager = {
-      getRepository: jest.fn((entity) =>
-        entity === Movie ? movieRepo : orderRepo,
-      ),
+      getRepository: jest.fn((entity) => {
+        if (entity === Movie) return movieRepo;
+        if (entity === Reservat) return reservatRepo;
+        return orderRepo;
+      }),
     };
     orderRepo.manager = {
       transaction: jest.fn(async (cb) => cb(manager)),
     };
-    paymentService = { cancelPayment: jest.fn() };
+    paymentService = { cancelPayment: jest.fn().mockResolvedValue(undefined) };
     reservatService = { remove: jest.fn() };
     emailsService = { sendEmail: jest.fn() };
+    mediaService = { withPublicPoster: jest.fn((entity) => entity) };
 
     service = new OrderService(
       orderRepo,
       paymentService,
       reservatService,
       emailsService,
+      mediaService,
     );
   });
 
@@ -95,19 +121,9 @@ describe('OrderService', () => {
   });
 
   describe('create', () => {
-    const mockPendingSeats = (seats = '0') => {
-      orderRepo.createQueryBuilder.mockReturnValueOnce({
-        select: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        andWhere: jest.fn().mockReturnThis(),
-        getRawOne: jest.fn().mockResolvedValue({ seats }),
-      });
-    };
-
-    it('locks movie row and creates pending order', async () => {
+    it('locks movie row and creates pending order with seats and expiry', async () => {
       movieRepo.findOne.mockResolvedValue(MOVIE);
-      orderRepo.existsBy.mockResolvedValue(false);
-      mockPendingSeats('0');
+      mockSeatLookups();
       orderRepo.create.mockImplementation((data) => ({ ...data }));
       orderRepo.save.mockResolvedValue(ORDER);
 
@@ -118,26 +134,39 @@ describe('OrderService', () => {
         relations: ['poster'],
         lock: { mode: 'pessimistic_write', tables: ['movie'] },
       });
-      expect(orderRepo.existsBy).toHaveBeenCalled();
-      expect(orderRepo.save).toHaveBeenCalledWith(
+      const savedPayload = orderRepo.save.mock.calls[0][0];
+      expect(savedPayload).toEqual(
         expect.objectContaining({
           movieId: ORDER_MOCK.movieId,
           userId: USER.id,
-          seats: ORDER_MOCK.seats,
-          total: MOVIE.price * ORDER_MOCK.seats,
+          seats: ORDER_MOCK.seatLabels.length,
+          seatLabels: ORDER_MOCK.seatLabels,
+          total: MOVIE.price * ORDER_MOCK.seatLabels.length,
           status: OrderStatus.PENDING,
         }),
       );
+      expect(savedPayload.expiresAt).toBeInstanceOf(Date);
+      const ttl = savedPayload.expiresAt.getTime() - Date.now();
+      expect(ttl).toBeGreaterThan(9 * 60 * 1000);
+      expect(ttl).toBeLessThanOrEqual(10 * 60 * 1000 + 1000);
       expect(emailsService.sendEmail).toHaveBeenCalled();
       expect(result).toMatchObject({
         id: ORDER.id,
         status: OrderStatus.PENDING,
+        seatLabels: ORDER_MOCK.seatLabels,
       });
     });
 
     it('rejects duplicate active order', async () => {
       movieRepo.findOne.mockResolvedValue(MOVIE);
-      orderRepo.existsBy.mockResolvedValue(true);
+      orderRepo.find.mockResolvedValueOnce([
+        {
+          id: 9,
+          status: OrderStatus.PENDING,
+          expiresAt: new Date(Date.now() + 60 * 1000),
+          paymentId: null,
+        },
+      ]);
 
       await expect(service.create(ORDER_MOCK, USER)).rejects.toBeInstanceOf(
         ConflictException,
@@ -145,26 +174,132 @@ describe('OrderService', () => {
       expect(orderRepo.save).not.toHaveBeenCalled();
     });
 
+    it('rejects duplicate order when a successful order exists', async () => {
+      movieRepo.findOne.mockResolvedValue(MOVIE);
+      orderRepo.find.mockResolvedValueOnce([
+        {
+          id: 9,
+          status: OrderStatus.SUCCESSED,
+          expiresAt: null,
+          paymentId: null,
+        },
+      ]);
+
+      await expect(service.create(ORDER_MOCK, USER)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+
+    it('cancels expired pending order before creating a new one', async () => {
+      movieRepo.findOne.mockResolvedValue(MOVIE);
+      orderRepo.find
+        .mockResolvedValueOnce([
+          {
+            id: 9,
+            status: OrderStatus.PENDING,
+            expiresAt: new Date(Date.now() - 60 * 1000),
+            paymentId: 'pi_old',
+          },
+        ])
+        .mockResolvedValueOnce([]);
+      reservatRepo.find.mockResolvedValueOnce([]);
+      orderRepo.update.mockResolvedValue({ affected: 1 });
+      orderRepo.create.mockImplementation((data) => ({ ...data }));
+      orderRepo.save.mockResolvedValue(ORDER);
+
+      await service.create(ORDER_MOCK, USER);
+
+      expect(orderRepo.update).toHaveBeenCalledWith(expect.any(Object), {
+        status: OrderStatus.CANCELED,
+      });
+      expect(paymentService.cancelPayment).toHaveBeenCalledWith('pi_old');
+      expect(orderRepo.save).toHaveBeenCalled();
+    });
+
     it('rejects order for past showtime', async () => {
       movieRepo.findOne.mockResolvedValue({
         ...MOVIE,
         showtime: new Date(Date.now() - 60 * 60 * 1000),
       });
-      orderRepo.existsBy.mockResolvedValue(false);
+      orderRepo.find.mockResolvedValueOnce([]);
 
       await expect(service.create(ORDER_MOCK, USER)).rejects.toBeInstanceOf(
         GoneException,
       );
     });
 
+    it('rejects seats that are outside the movie layout', async () => {
+      movieRepo.findOne.mockResolvedValue(MOVIE);
+      orderRepo.find.mockResolvedValueOnce([]);
+
+      await expect(
+        service.create(
+          { movieId: ORDER_MOCK.movieId, seatLabels: ['Z1'] },
+          USER,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(orderRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects already occupied seats', async () => {
+      movieRepo.findOne.mockResolvedValue(MOVIE);
+      mockSeatLookups([{ id: 1, seatLabels: ['A3'] }], []);
+
+      await expect(service.create(ORDER_MOCK, USER)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(orderRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('rejects seats reserved by an existing reservation', async () => {
+      movieRepo.findOne.mockResolvedValue(MOVIE);
+      mockSeatLookups([], [{ id: 1, seatLabels: ['A4'] }]);
+
+      await expect(service.create(ORDER_MOCK, USER)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+
     it('rejects when seats including pending orders are insufficient', async () => {
-      movieRepo.findOne.mockResolvedValue({ ...MOVIE, seats: 5, reservs: 2 });
-      orderRepo.existsBy.mockResolvedValue(false);
-      mockPendingSeats('2');
+      movieRepo.findOne.mockResolvedValue({ ...MOVIE, seats: 5, reservs: 4 });
+      mockSeatLookups();
 
       await expect(service.create(ORDER_MOCK, USER)).rejects.toBeInstanceOf(
         BadRequestException,
       );
+    });
+  });
+
+  describe('expireOverdueOrders', () => {
+    it('cancels overdue pending orders and cancels their payments', async () => {
+      orderRepo.find.mockResolvedValueOnce([
+        { id: 7, status: OrderStatus.PENDING, paymentId: 'pi_7' },
+      ]);
+      orderRepo.update.mockResolvedValue({ affected: 1 });
+
+      const result = await service.expireOverdueOrders(new Date());
+
+      expect(result).toBe(1);
+      expect(orderRepo.update).toHaveBeenCalledWith(expect.any(Object), {
+        status: OrderStatus.CANCELED,
+      });
+      expect(paymentService.cancelPayment).toHaveBeenCalledWith('pi_7');
+    });
+
+    it('skips orders that already succeeded', async () => {
+      orderRepo.find.mockResolvedValueOnce([
+        { id: 7, status: OrderStatus.PENDING, paymentId: 'pi_7' },
+      ]);
+      orderRepo.update.mockResolvedValue({ affected: 0 });
+      orderRepo.findOne.mockResolvedValue({
+        id: 7,
+        status: OrderStatus.SUCCESSED,
+      });
+
+      const result = await service.expireOverdueOrders(new Date());
+
+      expect(result).toBe(0);
+      expect(paymentService.cancelPayment).not.toHaveBeenCalled();
     });
   });
 

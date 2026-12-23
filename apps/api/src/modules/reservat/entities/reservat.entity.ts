@@ -34,6 +34,9 @@ export class Reservat {
   @Column()
   seats: number;
 
+  @Column('text', { array: true, default: '{}' })
+  seatLabels: string[];
+
   @Column()
   movieId: number;
 

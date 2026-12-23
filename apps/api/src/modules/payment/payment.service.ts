@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   forwardRef,
+  GoneException,
   Inject,
   Injectable,
   NotFoundException,
@@ -38,6 +39,9 @@ export class PaymentService {
       throw new BadRequestException('this order already payed');
     if (order.status === OrderStatus.CANCELED)
       throw new BadRequestException('this order is canceled');
+
+    if (!order.expiresAt || new Date(order.expiresAt).getTime() <= Date.now())
+      throw new GoneException('order expired');
 
     if (order.paymentId) {
       const existing = await this.paymentGateway.retrievePaymentIntent(
@@ -152,10 +156,26 @@ export class PaymentService {
       return;
     }
 
+    // Payment completed after the 10-minute window: cancel the order and refund.
+    if (!order.expiresAt || new Date(order.expiresAt).getTime() <= Date.now()) {
+      try {
+        await this.orderService.markCanceled(order.id);
+      } catch (error) {
+        if (
+          error instanceof NotFoundException ||
+          error instanceof ConflictException
+        )
+          return;
+        throw error;
+      }
+      if (order.paymentId) await this.cancelPayment(order.paymentId);
+      return;
+    }
+
     const reservat = await this.reservatService.create(
       {
         movieId: order.movieId,
-        seats: order.seats,
+        seatLabels: order.seatLabels ?? [],
       },
       userId,
     );
@@ -174,6 +194,7 @@ export class PaymentService {
         metadata.orderId,
         reservat.movieId,
         reservat.seats,
+        reservat.seatLabels,
       ),
     });
   }

@@ -8,7 +8,7 @@ import { CreateMovieDto } from './dto/create-movie.dto';
 import { UpdateMovieDto } from './dto/update-movie.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Movie } from './entities/movie.entity';
-import { Repository } from 'typeorm';
+import { MoreThan, Repository } from 'typeorm';
 import { MediaService } from '../media/media.service';
 import { CategoryService } from '../category/category.service';
 import { pagination } from 'src/common/pagination/pagination';
@@ -16,6 +16,17 @@ import { MoviesFilter } from './interfaces/movies-filters.interface';
 import { isDateString } from 'class-validator';
 import { slugify } from 'src/common/utils/slugify';
 import type { BufferedUpload } from 'src/common/storage/interfaces/buffered-upload.interface';
+import { Order } from '../order/entities/order.entity';
+import { OrderStatus } from '../order/enums/order-status.enum';
+import { Reservat } from '../reservat/entities/reservat.entity';
+import {
+  DEFAULT_SEATS_PER_ROW,
+  isSeatLabelInLayout,
+  MovieLayout,
+  resolveMovieLayout,
+  rowLetter,
+  seatLabel,
+} from './utils/seat-layout';
 
 @Injectable()
 export class MoviesService {
@@ -33,6 +44,118 @@ export class MoviesService {
     return slug;
   }
 
+  private resolveCreateLayout(dto: CreateMovieDto): MovieLayout & {
+    seats: number;
+  } {
+    const hasRows = dto.rows !== undefined && dto.rows !== null;
+    const hasSeatsPerRow =
+      dto.seatsPerRow !== undefined && dto.seatsPerRow !== null;
+
+    if (hasRows !== hasSeatsPerRow)
+      throw new BadRequestException(
+        'rows and seatsPerRow must be provided together',
+      );
+
+    if (hasRows && hasSeatsPerRow) {
+      if (dto.rows < 1 || dto.seatsPerRow < 1)
+        throw new BadRequestException('rows and seatsPerRow must be positive');
+      return {
+        rows: dto.rows,
+        seatsPerRow: dto.seatsPerRow,
+        seats: dto.rows * dto.seatsPerRow,
+      };
+    }
+
+    if (dto.seats !== undefined && dto.seats !== null) {
+      if (dto.seats < 1)
+        throw new BadRequestException('seats must be positive');
+      const rows = Math.ceil(dto.seats / DEFAULT_SEATS_PER_ROW);
+      return {
+        rows,
+        seatsPerRow: DEFAULT_SEATS_PER_ROW,
+        seats: rows * DEFAULT_SEATS_PER_ROW,
+      };
+    }
+
+    throw new BadRequestException('seats or rows and seatsPerRow are required');
+  }
+
+  private resolveUpdateLayout(
+    movie: Movie,
+    dto: UpdateMovieDto,
+  ): (MovieLayout & { seats: number }) | null {
+    const hasRows = dto.rows !== undefined && dto.rows !== null;
+    const hasSeatsPerRow =
+      dto.seatsPerRow !== undefined && dto.seatsPerRow !== null;
+
+    if (hasRows || hasSeatsPerRow) {
+      const current = resolveMovieLayout(movie);
+      const rows = hasRows ? dto.rows : current.rows;
+      const seatsPerRow = hasSeatsPerRow
+        ? dto.seatsPerRow
+        : current.seatsPerRow;
+      if (rows < 1 || seatsPerRow < 1)
+        throw new BadRequestException('rows and seatsPerRow must be positive');
+      return { rows, seatsPerRow, seats: rows * seatsPerRow };
+    }
+
+    if (dto.seats !== undefined && dto.seats !== null) {
+      if (dto.seats < 1)
+        throw new BadRequestException('seats must be positive');
+      const rows = Math.ceil(dto.seats / DEFAULT_SEATS_PER_ROW);
+      return {
+        rows,
+        seatsPerRow: DEFAULT_SEATS_PER_ROW,
+        seats: rows * DEFAULT_SEATS_PER_ROW,
+      };
+    }
+
+    return null;
+  }
+
+  private async assertLayoutChangeAllowed(movie: Movie, layout: MovieLayout) {
+    const orderRepo = this.movieRepo.manager.getRepository(Order);
+    const reservatRepo = this.movieRepo.manager.getRepository(Reservat);
+
+    const [pendingOrders, reservats] = await Promise.all([
+      orderRepo.find({
+        where: {
+          movieId: movie.id,
+          status: OrderStatus.PENDING,
+          expiresAt: MoreThan(new Date()),
+        },
+        select: ['id', 'seatLabels'],
+      }),
+      reservatRepo.find({
+        where: { movieId: movie.id },
+        select: ['id', 'seatLabels'],
+      }),
+    ]);
+
+    const activeLabels = [
+      ...pendingOrders.flatMap((order) => order.seatLabels ?? []),
+      ...reservats.flatMap((reservat) => reservat.seatLabels ?? []),
+    ];
+    const invalidLabels = [
+      ...new Set(
+        activeLabels.filter((label) => !isSeatLabelInLayout(label, layout)),
+      ),
+    ];
+    if (invalidLabels.length)
+      throw new ConflictException(
+        `cannot change seat layout: booked seats outside new layout (${invalidLabels.join(', ')})`,
+      );
+
+    const pendingSeats = pendingOrders.reduce(
+      (total, order) => total + (order.seatLabels?.length ?? 0),
+      0,
+    );
+    if (movie.reservs + pendingSeats > layout.rows * layout.seatsPerRow)
+      throw new ConflictException(
+        'cannot change seat layout: capacity is smaller than active bookings',
+      );
+  }
+
   async create(createMovieDto: CreateMovieDto, poster: BufferedUpload) {
     const checkCategory = await this.categoryService.findOne(
       createMovieDto.categoryId,
@@ -41,14 +164,17 @@ export class MoviesService {
     if (!checkCategory) throw new NotFoundException('category not found');
 
     const slug = this.buildSlug(createMovieDto.title);
+    const layout = this.resolveCreateLayout(createMovieDto);
     const media = await this.mediaService.create(poster);
 
     try {
-      return await this.movieRepo.save({
+      const movie = await this.movieRepo.save({
         ...createMovieDto,
+        ...layout,
         slug,
         poster: media,
       });
+      return this.mediaService.withPublicPoster(movie);
     } catch (error) {
       await this.mediaService.delete(media.cloudId);
       if (error?.code === '23505') {
@@ -58,7 +184,7 @@ export class MoviesService {
     }
   }
 
-  findAll(page: number, limit: number, filter: MoviesFilter) {
+  async findAll(page: number, limit: number, filter: MoviesFilter) {
     const Q = this.movieRepo
       .createQueryBuilder('movie')
       .leftJoinAndSelect('movie.category', 'category')
@@ -70,6 +196,8 @@ export class MoviesService {
         'movie.discription',
         'movie.poster',
         'movie.showtime',
+        'movie.rows',
+        'movie.seatsPerRow',
         'movie.seats',
         'movie.price',
         'movie.reservs',
@@ -127,7 +255,14 @@ export class MoviesService {
       });
     }
 
-    return pagination(Q, page, limit);
+    const result = await pagination(Q, page, limit);
+
+    return {
+      ...result,
+      data: result.data.map((movie) =>
+        this.mediaService.withPublicPoster(movie),
+      ),
+    };
   }
 
   async findOne(id: number) {
@@ -142,6 +277,8 @@ export class MoviesService {
         'movie.slug',
         'movie.discription',
         'movie.showtime',
+        'movie.rows',
+        'movie.seatsPerRow',
         'movie.seats',
         'movie.reservs',
         'movie.price',
@@ -159,11 +296,11 @@ export class MoviesService {
 
     if (!movie) throw new NotFoundException('movie not found');
 
-    return movie;
+    return this.mediaService.withPublicPoster(movie);
   }
 
   async update(id: number, updateMovieDto: UpdateMovieDto) {
-    await this.findOne(id);
+    const movie = await this.findOne(id);
 
     if (updateMovieDto.categoryId) {
       const category = await this.categoryService.findOne(
@@ -172,8 +309,18 @@ export class MoviesService {
       if (!category) throw new NotFoundException('category not found');
     }
 
+    const layout = this.resolveUpdateLayout(movie, updateMovieDto);
+    if (layout) {
+      const currentLayout = resolveMovieLayout(movie);
+      const layoutChanged =
+        layout.rows !== currentLayout.rows ||
+        layout.seatsPerRow !== currentLayout.seatsPerRow;
+      if (layoutChanged) await this.assertLayoutChangeAllowed(movie, layout);
+    }
+
     const payload = {
       ...updateMovieDto,
+      ...(layout ?? {}),
       ...(updateMovieDto.title !== undefined
         ? { slug: this.buildSlug(updateMovieDto.title) }
         : {}),
@@ -189,6 +336,71 @@ export class MoviesService {
     }
 
     return this.findOne(id);
+  }
+
+  async getSeatMap(id: number) {
+    const movie = await this.movieRepo.findOne({
+      where: { id },
+      select: ['id', 'rows', 'seatsPerRow', 'seats'],
+    });
+
+    if (!movie) throw new NotFoundException('movie not found');
+
+    const layout = resolveMovieLayout(movie);
+    const orderRepo = this.movieRepo.manager.getRepository(Order);
+    const reservatRepo = this.movieRepo.manager.getRepository(Reservat);
+
+    const [pendingOrders, reservats] = await Promise.all([
+      orderRepo.find({
+        where: {
+          movieId: id,
+          status: OrderStatus.PENDING,
+          expiresAt: MoreThan(new Date()),
+        },
+        select: ['id', 'seatLabels'],
+      }),
+      reservatRepo.find({
+        where: { movieId: id },
+        select: ['id', 'seatLabels'],
+      }),
+    ]);
+
+    const reservedLabels = new Set(
+      reservats.flatMap((reservat) => reservat.seatLabels ?? []),
+    );
+    const pendingLabels = new Set(
+      pendingOrders.flatMap((order) => order.seatLabels ?? []),
+    );
+
+    const seats: Array<{
+      label: string;
+      row: string;
+      column: number;
+      status: 'available' | 'pending' | 'reserved';
+    }> = [];
+
+    for (let rowIndex = 0; rowIndex < layout.rows; rowIndex += 1) {
+      for (let column = 1; column <= layout.seatsPerRow; column += 1) {
+        const label = seatLabel(rowIndex, column);
+        seats.push({
+          label,
+          row: rowLetter(rowIndex),
+          column,
+          status: reservedLabels.has(label)
+            ? 'reserved'
+            : pendingLabels.has(label)
+              ? 'pending'
+              : 'available',
+        });
+      }
+    }
+
+    return {
+      movieId: movie.id,
+      rows: layout.rows,
+      seatsPerRow: layout.seatsPerRow,
+      seats,
+    };
   }
 
   async updatePoster(id: number, file: BufferedUpload) {
@@ -210,7 +422,7 @@ export class MoviesService {
       await this.mediaService.delete(oldPosterCloudId);
     }
 
-    return savedMovie;
+    return this.mediaService.withPublicPoster(savedMovie);
   }
 
   async remove(id: number) {

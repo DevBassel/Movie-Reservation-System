@@ -1,6 +1,8 @@
 import { Category } from 'src/modules/category/entities/category.entity';
 import { Media } from 'src/modules/media/entities/media.entity';
+import { decimalTransformer } from 'src/common/utils/decimal.transformer';
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -13,6 +15,8 @@ import {
 } from 'typeorm';
 
 @Entity()
+@Check('CHK_movie_rows_positive', '"rows" > 0')
+@Check('CHK_movie_seatsPerRow_positive', '"seatsPerRow" > 0')
 export class Movie {
   @PrimaryGeneratedColumn()
   id: number;
@@ -45,9 +49,19 @@ export class Movie {
   categoryId: number;
 
   @Column()
-  seats: number;
+  rows: number;
 
   @Column()
+  seatsPerRow: number;
+
+  @Column()
+  seats: number;
+
+  @Column('numeric', {
+    precision: 10,
+    scale: 2,
+    transformer: decimalTransformer,
+  })
   price: number;
 
   @Column({ default: 0 })

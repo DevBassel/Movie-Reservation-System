@@ -29,6 +29,8 @@ const MOVIE_RESULT: Movie = {
   showtime: undefined,
   category: new Category(),
   categoryId: 1,
+  rows: 2,
+  seatsPerRow: 10,
   seats: 20,
   price: 10,
   reservs: 0,
@@ -99,6 +101,17 @@ describe('MoviesService', () => {
   it('find one movie should be defiend', async () => {
     jest.spyOn(service, 'findOne').mockResolvedValue(MOVIE_RESULT);
     expect(await service.findOne(1)).toBe(MOVIE_RESULT);
+  });
+
+  it('get seat map should be defined', async () => {
+    const seatMap = {
+      movieId: 1,
+      rows: 2,
+      seatsPerRow: 10,
+      seats: [],
+    };
+    jest.spyOn(service, 'getSeatMap').mockResolvedValue(seatMap);
+    expect(await service.getSeatMap(1)).toBe(seatMap);
   });
 
   it('delete movie should be defiend', async () => {

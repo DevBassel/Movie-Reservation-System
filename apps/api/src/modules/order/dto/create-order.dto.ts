@@ -1,5 +1,14 @@
 import { Type } from 'class-transformer';
-import { IsInt, Min } from 'class-validator';
+import {
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
+  IsInt,
+  IsString,
+  Matches,
+  Min,
+} from 'class-validator';
+import { SEAT_LABEL_PATTERN } from '../../movies/utils/seat-layout';
 
 export class CreateOrderDto {
   @IsInt()
@@ -7,8 +16,10 @@ export class CreateOrderDto {
   @Type(() => Number)
   movieId: number;
 
-  @IsInt()
-  @Min(1)
-  @Type(() => Number)
-  seats: number;
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayUnique()
+  @IsString({ each: true })
+  @Matches(SEAT_LABEL_PATTERN, { each: true })
+  seatLabels: string[];
 }

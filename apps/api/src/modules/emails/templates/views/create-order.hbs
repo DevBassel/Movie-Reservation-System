@@ -16,6 +16,10 @@
     <td style="padding:14px 18px;border-top:1px solid #1f2937;font-size:14px;line-height:20px;color:#f3f4f6;text-align:right;word-break:break-word;">{{movieTitle}}</td>
   </tr>
   <tr>
+    <td style="padding:14px 18px;border-top:1px solid #1f2937;font-size:12px;letter-spacing:0.5px;text-transform:uppercase;color:#6b7280;white-space:nowrap;vertical-align:top;">Seats</td>
+    <td style="padding:14px 18px;border-top:1px solid #1f2937;font-size:14px;line-height:20px;color:#f3f4f6;text-align:right;word-break:break-word;">{{#if seatLabels}}{{seatLabels}}{{else}}{{seats}}{{/if}}</td>
+  </tr>
+  <tr>
     <td style="padding:14px 18px;border-top:1px solid #1f2937;font-size:12px;letter-spacing:0.5px;text-transform:uppercase;color:#6b7280;white-space:nowrap;vertical-align:top;">Showtime</td>
     <td style="padding:14px 18px;border-top:1px solid #1f2937;font-size:14px;line-height:20px;color:#f3f4f6;text-align:right;word-break:break-word;">{{formatDateTime showtime}}</td>
   </tr>
@@ -26,5 +30,5 @@
 </table>
 <p style="margin:0 0 24px;font-size:15px;line-height:24px;color:#e5e7eb;white-space:pre-line;">{{discription}}</p>
 <div style="margin:24px 0 0;padding:14px 16px;background-color:#0b1220;border-left:3px solid #f59e0b;border-radius:8px;font-size:13px;line-height:20px;color:#9ca3af;">
-  Your order is pending. Seats are only reserved after payment is confirmed.
+  Your order is pending{{#if expiresAt}} until {{formatDateTime expiresAt}}{{/if}}. Complete payment within 10 minutes to confirm your seats; otherwise the order expires and the seats are released.
 </div>

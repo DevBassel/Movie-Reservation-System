@@ -10,7 +10,7 @@ import {
 import { CreateOrderDto } from './dto/create-order.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Order } from './entities/order.entity';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import type { JwtPayload } from '../auth/dto/jwt-payload.dto';
 import { OrderStatus } from './enums/order-status.enum';
 import { PaymentService } from '../payment/payment.service';
@@ -18,10 +18,20 @@ import { ReservatService } from '../reservat/reservat.service';
 import { EmailsService } from '../emails/emails.service';
 import { createOrderTemp } from '../emails/templates';
 import { Movie } from '../movies/entities/movie.entity';
+import { Reservat } from '../reservat/entities/reservat.entity';
 import { pagination } from 'src/common/pagination/pagination';
+import {
+  findInvalidSeatLabels,
+  resolveMovieLayout,
+} from '../movies/utils/seat-layout';
+import { PAYMENT_WINDOW_MINUTES } from './order.constants';
+import { MediaService } from '../media/media.service';
 
 const ACTIVE_ORDER_STATUSES = [OrderStatus.PENDING, OrderStatus.SUCCESSED];
 const PAYABLE_ORDER_STATUSES = [OrderStatus.PENDING, OrderStatus.FAILED];
+
+const isExpired = (order: Pick<Order, 'expiresAt'>, now: Date): boolean =>
+  !order.expiresAt || new Date(order.expiresAt).getTime() <= now.getTime();
 
 @Injectable()
 export class OrderService {
@@ -31,13 +41,16 @@ export class OrderService {
     private readonly paymentService: PaymentService,
     private readonly reservateService: ReservatService,
     private readonly emailsService: EmailsService,
+    private readonly mediaService: MediaService,
   ) {}
 
-  async create({ movieId, seats }: CreateOrderDto, user: JwtPayload) {
-    const { order, movie } = await this.orderRepo.manager.transaction(
-      async (manager) => {
+  async create({ movieId, seatLabels }: CreateOrderDto, user: JwtPayload) {
+    const now = new Date();
+    const { order, movie, stalePaymentIds } =
+      await this.orderRepo.manager.transaction(async (manager) => {
         const movieRepo = manager.getRepository(Movie);
         const orderRepo = manager.getRepository(Order);
+        const reservatRepo = manager.getRepository(Reservat);
 
         // Serialize all seat-sensitive operations for this movie.
         const movie = await movieRepo.findOne({
@@ -48,62 +61,197 @@ export class OrderService {
 
         if (!movie) throw new NotFoundException('movie not found');
 
-        const existingOrder = await orderRepo.existsBy({
-          userId: user.id,
-          movieId,
-          status: In(ACTIVE_ORDER_STATUSES),
+        const relatedOrders = await orderRepo.find({
+          where: {
+            userId: user.id,
+            movieId,
+            status: In([...ACTIVE_ORDER_STATUSES, OrderStatus.FAILED]),
+          },
+          select: ['id', 'status', 'expiresAt', 'paymentId'],
         });
 
-        if (existingOrder)
+        if (
+          relatedOrders.some((order) => order.status === OrderStatus.SUCCESSED)
+        )
           throw new ConflictException(
             'movie already has an active order; complete payment or cancel it',
           );
 
-        if (new Date(movie.showtime).getTime() <= Date.now())
+        if (
+          relatedOrders.some(
+            (order) =>
+              order.status === OrderStatus.PENDING && !isExpired(order, now),
+          )
+        )
+          throw new ConflictException(
+            'movie already has an active order; complete payment or cancel it',
+          );
+
+        const expiredOrders = relatedOrders.filter(
+          (order) =>
+            (order.status === OrderStatus.PENDING ||
+              order.status === OrderStatus.FAILED) &&
+            isExpired(order, now),
+        );
+
+        if (expiredOrders.length) {
+          await orderRepo.update(
+            {
+              id: In(expiredOrders.map((order) => order.id)),
+              status: In([OrderStatus.PENDING, OrderStatus.FAILED]),
+            },
+            { status: OrderStatus.CANCELED },
+          );
+        }
+
+        const stalePaymentIds = expiredOrders
+          .map((order) => order.paymentId)
+          .filter(Boolean);
+
+        if (new Date(movie.showtime).getTime() <= now.getTime())
           throw new GoneException('reservation time is over');
 
-        const pendingSeatsResult = await orderRepo
-          .createQueryBuilder('o')
-          .select('COALESCE(SUM(o.seats), 0)', 'seats')
-          .where('o.movieId = :movieId', { movieId })
-          .andWhere('o.status = :status', { status: OrderStatus.PENDING })
-          .getRawOne<{ seats: string }>();
+        if (!Array.isArray(seatLabels) || seatLabels.length === 0)
+          throw new BadRequestException('seat labels are required');
 
-        const pendingSeats = Number(pendingSeatsResult?.seats ?? 0);
+        if (new Set(seatLabels).size !== seatLabels.length)
+          throw new BadRequestException('duplicate seat labels');
+
+        const layout = resolveMovieLayout(movie);
+        const invalidLabels = findInvalidSeatLabels(seatLabels, layout);
+        if (invalidLabels.length)
+          throw new BadRequestException(
+            `invalid seats for this movie: ${invalidLabels.join(', ')}`,
+          );
+
+        const pendingOrders = await orderRepo.find({
+          where: {
+            movieId,
+            status: OrderStatus.PENDING,
+            expiresAt: MoreThan(now),
+          },
+          select: ['id', 'seatLabels'],
+        });
+        const reservats = await reservatRepo.find({
+          where: { movieId },
+          select: ['id', 'seatLabels'],
+        });
+
+        const pendingSeats = pendingOrders.reduce(
+          (total, order) => total + (order.seatLabels?.length ?? 0),
+          0,
+        );
         const availableSeats = movie.seats - movie.reservs - pendingSeats;
-        if (availableSeats < seats)
+        if (availableSeats < seatLabels.length)
           throw new BadRequestException(
             `not enough seats, only ${Math.max(availableSeats, 0)} available`,
           );
 
+        const occupiedLabels = new Set([
+          ...pendingOrders.flatMap((order) => order.seatLabels ?? []),
+          ...reservats.flatMap((reservat) => reservat.seatLabels ?? []),
+        ]);
+        const takenLabels = seatLabels.filter((label) =>
+          occupiedLabels.has(label),
+        );
+        if (takenLabels.length)
+          throw new ConflictException(
+            `seats already taken: ${takenLabels.join(', ')}`,
+          );
+
+        const seats = seatLabels.length;
+        const expiresAt = new Date(
+          now.getTime() + PAYMENT_WINDOW_MINUTES * 60 * 1000,
+        );
         const createdOrder = await orderRepo.save(
           orderRepo.create({
             movieId,
             userId: user.id,
             total: movie.price * seats,
             seats,
+            seatLabels,
+            expiresAt,
             status: OrderStatus.PENDING,
           }),
         );
 
-        return { order: createdOrder, movie };
-      },
-    );
+        return { order: createdOrder, movie, stalePaymentIds };
+      });
+
+    await this.cancelStalePayments(stalePaymentIds);
 
     this.emailsService.sendEmail({
       to: user.email,
       subject: 'create order',
-      html: createOrderTemp(order.id, movie, user.name),
+      html: createOrderTemp(
+        order.id,
+        this.mediaService.withPublicPoster(movie),
+        user.name,
+        order.seatLabels,
+        order.expiresAt,
+      ),
     });
 
     return {
       id: order.id,
       movieId: order.movieId,
       seats: order.seats,
+      seatLabels: order.seatLabels,
       total: order.total,
       status: order.status,
+      expiresAt: order.expiresAt,
       createdAt: order.createdAt,
     };
+  }
+
+  async expireOverdueOrders(now: Date = new Date(), batchSize = 100) {
+    let expiredCount = 0;
+
+    for (let batch = 0; batch < 10; batch += 1) {
+      const overdueOrders = await this.orderRepo.find({
+        where: [
+          { status: OrderStatus.PENDING, expiresAt: LessThanOrEqual(now) },
+          { status: OrderStatus.FAILED, expiresAt: LessThanOrEqual(now) },
+          { status: OrderStatus.PENDING, expiresAt: IsNull() },
+          { status: OrderStatus.FAILED, expiresAt: IsNull() },
+        ],
+        select: ['id', 'paymentId', 'status'],
+        take: batchSize,
+        order: { id: 'ASC' },
+      });
+
+      if (!overdueOrders.length) break;
+
+      for (const order of overdueOrders) {
+        try {
+          await this.markCanceled(order.id);
+        } catch (error) {
+          if (
+            error instanceof ConflictException ||
+            error instanceof NotFoundException
+          )
+            continue;
+          throw error;
+        }
+
+        expiredCount += 1;
+
+        if (order.paymentId) {
+          try {
+            await this.paymentService.cancelPayment(order.paymentId);
+          } catch (error) {
+            console.error(
+              `failed to cancel payment ${order.paymentId} for expired order ${order.id}`,
+              error?.message ?? error,
+            );
+          }
+        }
+      }
+
+      if (overdueOrders.length < batchSize) break;
+    }
+
+    return expiredCount;
   }
 
   findAll(user: JwtPayload, page: number = 1, limit: number = 10) {
@@ -114,8 +262,10 @@ export class OrderService {
       .select([
         'ord.id',
         'ord.seats',
+        'ord.seatLabels',
         'ord.total',
         'ord.status',
+        'ord.expiresAt',
         'ord.reservatId',
         'ord.movieId',
         'ord.createdAt',
@@ -136,8 +286,10 @@ export class OrderService {
       .select([
         'ord.id',
         'ord.seats',
+        'ord.seatLabels',
         'ord.total',
         'ord.status',
+        'ord.expiresAt',
         'ord.reservatId',
         'ord.movieId',
         'ord.createdAt',
@@ -231,6 +383,19 @@ export class OrderService {
     await this.orderRepo.delete({ id, userId: user.id });
 
     return { msg: 'order has been removed' };
+  }
+
+  private async cancelStalePayments(paymentIds: string[]) {
+    for (const paymentId of paymentIds) {
+      try {
+        await this.paymentService.cancelPayment(paymentId);
+      } catch (error) {
+        console.error(
+          `failed to cancel stale payment ${paymentId}`,
+          error?.message ?? error,
+        );
+      }
+    }
   }
 
   private async assertOrderExists(id: number) {

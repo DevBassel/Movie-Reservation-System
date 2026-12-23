@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,15 +10,21 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Movie } from '../movies/entities/movie.entity';
 import type { JwtPayload } from '../auth/dto/jwt-payload.dto';
+import { MediaService } from '../media/media.service';
+import {
+  findInvalidSeatLabels,
+  resolveMovieLayout,
+} from '../movies/utils/seat-layout';
 
 @Injectable()
 export class ReservatService {
   constructor(
     @InjectRepository(Reservat)
     private readonly reservatRepo: Repository<Reservat>,
+    private readonly mediaService: MediaService,
   ) {}
 
-  create({ movieId, seats }: CreateReservatDto, userId: number) {
+  create({ movieId, seatLabels }: CreateReservatDto, userId: number) {
     return this.reservatRepo.manager.transaction(async (manager) => {
       const movieRepo = manager.getRepository(Movie);
       const reservatRepo = manager.getRepository(Reservat);
@@ -30,6 +37,35 @@ export class ReservatService {
 
       if (!movie) throw new NotFoundException('movie not found');
 
+      if (!Array.isArray(seatLabels) || seatLabels.length === 0)
+        throw new BadRequestException('seat labels are required');
+
+      if (new Set(seatLabels).size !== seatLabels.length)
+        throw new BadRequestException('duplicate seat labels');
+
+      const layout = resolveMovieLayout(movie);
+      const invalidLabels = findInvalidSeatLabels(seatLabels, layout);
+      if (invalidLabels.length)
+        throw new BadRequestException(
+          `invalid seats for this movie: ${invalidLabels.join(', ')}`,
+        );
+
+      const existingReservats = await reservatRepo.find({
+        where: { movieId },
+        select: ['id', 'seatLabels'],
+      });
+      const reservedLabels = new Set(
+        existingReservats.flatMap((reservat) => reservat.seatLabels ?? []),
+      );
+      const takenLabels = seatLabels.filter((label) =>
+        reservedLabels.has(label),
+      );
+      if (takenLabels.length)
+        throw new ConflictException(
+          `seats already reserved: ${takenLabels.join(', ')}`,
+        );
+
+      const seats = seatLabels.length;
       const availableSeats = movie.seats - movie.reservs;
       if (availableSeats < seats)
         throw new BadRequestException(
@@ -44,12 +80,13 @@ export class ReservatService {
           movieId,
           userId,
           seats,
+          seatLabels,
         }),
       );
     });
   }
 
-  findAll(user: JwtPayload) {
+  async findAll(user: JwtPayload) {
     const Q = this.reservatRepo
       .createQueryBuilder('reservat')
       .leftJoinAndSelect('reservat.movie', 'movie')
@@ -60,6 +97,7 @@ export class ReservatService {
         'reservat.id',
         'reservat.createdAt',
         'reservat.seats',
+        'reservat.seatLabels',
         'movie.id',
         'movie.title',
         'movie.slug',
@@ -68,10 +106,13 @@ export class ReservatService {
         'poster.lowUrl',
       ]);
 
-    return Q.getMany();
+    const reservats = await Q.getMany();
+    return reservats.map((reservat) =>
+      this.mediaService.withPublicMoviePoster(reservat),
+    );
   }
 
-  findAllOfUssers(showtime: Date, currentDate: Date) {
+  async findAllOfUssers(showtime: Date, currentDate: Date) {
     const Q = this.reservatRepo
       .createQueryBuilder('reservat')
       .leftJoinAndSelect('reservat.movie', 'movie')
@@ -84,6 +125,7 @@ export class ReservatService {
       .select([
         'reservat.id',
         'reservat.seats',
+        'reservat.seatLabels',
         'reservat.createdAt',
         'user.id',
         'user.name',
@@ -96,7 +138,10 @@ export class ReservatService {
         'poster.lowUrl',
       ]);
 
-    return Q.getMany();
+    const reservats = await Q.getMany();
+    return reservats.map((reservat) =>
+      this.mediaService.withPublicMoviePoster(reservat),
+    );
   }
 
   async findOne(id: number, user: JwtPayload) {
@@ -113,6 +158,7 @@ export class ReservatService {
         'reservat.id',
         'reservat.createdAt',
         'reservat.seats',
+        'reservat.seatLabels',
         'movie.id',
         'movie.title',
         'movie.slug',
@@ -128,7 +174,7 @@ export class ReservatService {
 
     if (!reservat) throw new NotFoundException('reservat not found');
 
-    return reservat;
+    return this.mediaService.withPublicMoviePoster(reservat);
   }
 
   remove(id: number, userId: number) {

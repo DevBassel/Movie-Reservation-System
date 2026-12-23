@@ -43,6 +43,7 @@ describe('MediaService', () => {
   let r2Service: {
     uploadBuffer: jest.Mock;
     deleteFile: jest.Mock;
+    getPublicUrl: jest.Mock;
   };
 
   beforeEach(async () => {
@@ -54,6 +55,7 @@ describe('MediaService', () => {
     r2Service = {
       uploadBuffer: jest.fn(),
       deleteFile: jest.fn(),
+      getPublicUrl: jest.fn((path: string) => `https://cdn.example${path}`),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -125,17 +127,51 @@ describe('MediaService', () => {
     );
     expect(mediaRepo.save).toHaveBeenCalledWith({
       cloudId: 'good-key',
-      url: 'https://cdn.example/good',
+      url: '/good-key',
       format: 'image/png',
       lowCloudId: 'low-key',
-      lowUrl: 'https://cdn.example/low',
+      lowUrl: '/low-key',
     });
     expect(result).toEqual(
       expect.objectContaining({
         cloudId: 'good-key',
+        url: '/good-key',
         lowCloudId: 'low-key',
-        lowUrl: 'https://cdn.example/low',
+        lowUrl: '/low-key',
       }),
+    );
+  });
+
+  it('builds public poster urls from stored paths', () => {
+    const media = {
+      id: 1,
+      url: '/movies-posters/good.webp',
+      lowUrl: '/movies-posters/low/good.webp',
+      cloudId: 'movies-posters/good.webp',
+      lowCloudId: 'movies-posters/low/good.webp',
+      format: 'image/png',
+    } as Media;
+
+    expect(service.toPublicMedia(media)).toEqual({
+      ...media,
+      url: 'https://cdn.example/movies-posters/good.webp',
+      lowUrl: 'https://cdn.example/movies-posters/low/good.webp',
+    });
+    expect(service.withPublicPoster({ poster: media })).toEqual({
+      poster: expect.objectContaining({
+        url: 'https://cdn.example/movies-posters/good.webp',
+        lowUrl: 'https://cdn.example/movies-posters/low/good.webp',
+      }),
+    });
+    expect(service.withPublicMoviePoster({ movie: { poster: media } })).toEqual(
+      {
+        movie: {
+          poster: expect.objectContaining({
+            url: 'https://cdn.example/movies-posters/good.webp',
+            lowUrl: 'https://cdn.example/movies-posters/low/good.webp',
+          }),
+        },
+      },
     );
   });
 

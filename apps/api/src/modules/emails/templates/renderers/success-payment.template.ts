@@ -4,6 +4,7 @@ export const SucccessPaymentTemp = (
   orderId: string | number,
   movieId: string | number,
   seats: number,
+  seatLabels: string[] = [],
 ) =>
   renderEmailTemplate('success-payment', {
     title: 'Payment successful',
@@ -12,4 +13,5 @@ export const SucccessPaymentTemp = (
     orderId,
     movieId,
     seats,
+    seatLabels: seatLabels?.join(', ') || undefined,
   });

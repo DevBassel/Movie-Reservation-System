@@ -35,7 +35,7 @@ describe('OrderController', () => {
   });
 
   it('create delegates to service', () => {
-    const dto = { movieId: 2, seats: 2 };
+    const dto = { movieId: 2, seatLabels: ['A1', 'A2'] };
     controller.create(dto, USER);
     expect(orderService.create).toHaveBeenCalledWith(dto, USER);
   });

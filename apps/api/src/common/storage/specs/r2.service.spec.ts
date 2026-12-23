@@ -130,6 +130,20 @@ describe('R2Service', () => {
     });
   });
 
+  it('builds public urls from stored paths using R2_PUBLIC_URL', () => {
+    const service = buildService();
+
+    expect(service.getPublicUrl('/movies-posters/poster__2026.webp')).toBe(
+      'https://pub-test.r2.dev/movies-posters/poster__2026.webp',
+    );
+    expect(service.getPublicUrl('movies-posters/poster__2026.webp')).toBe(
+      'https://pub-test.r2.dev/movies-posters/poster__2026.webp',
+    );
+    expect(service.getPublicUrl('https://other.example/poster.webp')).toBe(
+      'https://other.example/poster.webp',
+    );
+  });
+
   it('rejects empty files', async () => {
     const service = buildService();
 

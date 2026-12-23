@@ -56,9 +56,17 @@ export class R2Service {
 
     return {
       name: fileName,
-      url: `${this.config.publicUrl.replace(/\/+$/, '')}/${fileName}`,
+      url: this.getPublicUrl(fileName),
       format: contentType,
     };
+  }
+
+  getPublicUrl(filePath: string): string {
+    if (!filePath) return filePath;
+    if (/^https?:\/\//i.test(filePath)) return filePath;
+
+    const baseUrl = this.config.publicUrl.replace(/\/+$/, '');
+    return `${baseUrl}/${filePath.replace(/^\/+/, '')}`;
   }
 
   async uploadFile(file: BufferedUpload): Promise<R2UploadResult> {

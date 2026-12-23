@@ -5,6 +5,8 @@ export const createOrderTemp = (
   id: string | number,
   movie: Movie,
   name: string,
+  seatLabels: string[] = [],
+  expiresAt?: Date | null,
 ) =>
   renderEmailTemplate('create-order', {
     title: 'Complete your movie order',
@@ -16,4 +18,6 @@ export const createOrderTemp = (
     posterUrl: movie.poster?.url,
     showtime: movie.showtime,
     price: movie.price,
+    seatLabels: seatLabels?.join(', ') || undefined,
+    expiresAt,
   });

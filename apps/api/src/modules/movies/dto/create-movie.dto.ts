@@ -3,6 +3,7 @@ import {
   IsDateString,
   IsInt,
   IsNumber,
+  IsOptional,
   IsString,
   Length,
   Min,
@@ -29,7 +30,21 @@ export class CreateMovieDto {
   @IsDateString()
   showtime: Date;
 
-  @IsNumber()
+  @IsOptional()
+  @IsInt()
+  @Min(1)
   @Type(() => Number)
-  seats: number;
+  seats?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Type(() => Number)
+  rows?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Type(() => Number)
+  seatsPerRow?: number;
 }
