@@ -1,15 +1,21 @@
 import { RefreshCw } from 'lucide-react-native';
-import { ScrollView, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 
+import { ordersApi, toApiError } from '@/api';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
+import { formatShowtime } from '@/lib/format';
 import { buildMovieSeats } from '@/lib/seat-layout';
 import { cn } from '@/lib/utils';
 import type { MovieSeat, MovieSeatStatus } from '@/types/movie';
+import type { Order } from '@/types/order';
 
 import { useMovieSeats } from './use-movie-seats';
+
+const MAX_SEATS = 5;
 
 const SEAT_STATUS_CLASSNAME: Record<MovieSeatStatus, string> = {
   available: 'border-border bg-muted',
@@ -23,6 +29,9 @@ const SEAT_STATUS_TEXT_CLASSNAME: Record<MovieSeatStatus, string> = {
   reserved: 'text-primary-foreground',
 };
 
+const SELECTED_SEAT_CLASSNAME = 'border-success bg-success/20';
+const SELECTED_SEAT_TEXT_CLASSNAME = 'text-success';
+
 const LEGEND: { status: MovieSeatStatus; label: string }[] = [
   { status: 'available', label: 'Available' },
   { status: 'pending', label: 'Pending' },
@@ -32,19 +41,37 @@ const LEGEND: { status: MovieSeatStatus; label: string }[] = [
 const SKELETON_ROWS = [0, 1, 2, 3];
 const SKELETON_SEATS = [0, 1, 2];
 
-function Seat({ seat }: { seat: MovieSeat }) {
+function Seat({
+  seat,
+  selected,
+  onPress,
+}: {
+  seat: MovieSeat;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const isAvailable = seat.status === 'available';
+
   return (
-    <View
+    <Pressable
       accessible
-      accessibilityLabel={`Seat ${seat.label}, ${seat.status}`}
+      role="button"
+      disabled={!isAvailable}
+      accessibilityState={{ disabled: !isAvailable, selected }}
+      accessibilityLabel={`Seat ${seat.label}, ${selected ? 'selected' : seat.status}`}
+      onPress={onPress}
       className={cn(
         'h-8 w-8 items-center justify-center rounded-md border',
-        SEAT_STATUS_CLASSNAME[seat.status],
+        selected ? SELECTED_SEAT_CLASSNAME : SEAT_STATUS_CLASSNAME[seat.status],
       )}>
-      <Text className={cn('text-xs font-semibold', SEAT_STATUS_TEXT_CLASSNAME[seat.status])}>
+      <Text
+        className={cn(
+          'text-xs font-semibold',
+          selected ? SELECTED_SEAT_TEXT_CLASSNAME : SEAT_STATUS_TEXT_CLASSNAME[seat.status],
+        )}>
         {seat.label}
       </Text>
-    </View>
+    </Pressable>
   );
 }
 
@@ -89,12 +116,64 @@ function SeatsLoading() {
   );
 }
 
-export function MovieSeatsGrid({ movieId }: { movieId: number }) {
+export function MovieSeatsGrid({ movieId, price }: { movieId: number; price: number }) {
   const { seatMap, isLoading, error, retry } = useMovieSeats(movieId);
+  const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
   const seats = seatMap ? buildMovieSeats(seatMap) : [];
   const rows = groupSeatsByRow(seats);
   const totalSeats = seats.length;
   const reservedSeats = seatMap?.reservedSeats.length ?? 0;
+  const selectedSet = new Set(selectedSeats);
+  const totalPrice = Number(price) * selectedSeats.length;
+
+  const handleSeatPress = (seat: MovieSeat) => {
+    if (seat.status !== 'available') return;
+
+    setSubmitError(null);
+    setCreatedOrder(null);
+
+    if (selectedSet.has(seat.label)) {
+      setSelectedSeats((current) => current.filter((label) => label !== seat.label));
+      setNotice(null);
+      return;
+    }
+
+    if (selectedSeats.length >= MAX_SEATS) {
+      setNotice(`You can select up to ${MAX_SEATS} seats`);
+      return;
+    }
+
+    setSelectedSeats((current) => [...current, seat.label]);
+    setNotice(null);
+  };
+
+  const handleCreateOrder = async () => {
+    if (selectedSeats.length === 0 || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setSubmitError(null);
+    setNotice(null);
+    setCreatedOrder(null);
+
+    try {
+      const order = await ordersApi.create({
+        movieId,
+        seatLabels: selectedSeats,
+      });
+      setCreatedOrder(order);
+      setSelectedSeats([]);
+      retry();
+    } catch (requestError: unknown) {
+      setSubmitError(toApiError(requestError).message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <View className="w-full items-center gap-4">
@@ -138,14 +217,24 @@ export function MovieSeatsGrid({ movieId }: { movieId: number }) {
                     </Text>
                     <View className="flex-row gap-1.5">
                       {leftSeats.map((seat) => (
-                        <Seat key={seat.label} seat={seat} />
+                        <Seat
+                          key={seat.label}
+                          seat={seat}
+                          selected={selectedSet.has(seat.label)}
+                          onPress={() => handleSeatPress(seat)}
+                        />
                       ))}
                     </View>
                     {hasAisle ? <View className="w-8" /> : null}
                     {rightSeats.length > 0 ? (
                       <View className="flex-row gap-1.5">
                         {rightSeats.map((seat) => (
-                          <Seat key={seat.label} seat={seat} />
+                          <Seat
+                            key={seat.label}
+                            seat={seat}
+                            selected={selectedSet.has(seat.label)}
+                            onPress={() => handleSeatPress(seat)}
+                          />
                         ))}
                       </View>
                     ) : null}
@@ -164,6 +253,68 @@ export function MovieSeatsGrid({ movieId }: { movieId: number }) {
                 </Text>
               </View>
             ))}
+            <View className="flex-row items-center gap-1.5">
+              <View className={cn('size-3 rounded-sm border', SELECTED_SEAT_CLASSNAME)} />
+              <Text variant="small" className="text-muted-foreground">
+                Selected
+              </Text>
+            </View>
+          </View>
+
+          <View className="w-full gap-3">
+            <View className="flex-row items-center justify-between gap-2">
+              <Text variant="small" className="text-muted-foreground">
+                {selectedSeats.length} of {MAX_SEATS} selected
+              </Text>
+              {selectedSeats.length > 0 ? (
+                <Text variant="small" className="font-semibold">
+                  ${totalPrice.toFixed(2)}
+                </Text>
+              ) : null}
+            </View>
+
+            {selectedSeats.length > 0 ? (
+              <Text variant="small" className="text-muted-foreground">
+                Seats: {selectedSeats.join(', ')}
+              </Text>
+            ) : null}
+
+            {notice ? (
+              <Text variant="small" className="text-destructive">
+                {notice}
+              </Text>
+            ) : null}
+
+            {submitError ? (
+              <Text variant="small" className="text-destructive">
+                {submitError}
+              </Text>
+            ) : null}
+
+            {createdOrder ? (
+              <View className="border-success/40 bg-success/10 gap-1 rounded-md border p-3">
+                <Text variant="small" className="text-success font-semibold">
+                  Order #{createdOrder.id} created
+                </Text>
+                <Text variant="small" className="text-muted-foreground">
+                  Seats {createdOrder.seatLabels.join(', ')} · total $
+                  {Number(createdOrder.total).toFixed(2)}
+                </Text>
+                {createdOrder.expiresAt ? (
+                  <Text variant="small" className="text-muted-foreground">
+                    Pay before {formatShowtime(createdOrder.expiresAt)} to keep your seats.
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+
+            <Button
+              size="lg"
+              className="w-full"
+              disabled={selectedSeats.length === 0 || isSubmitting}
+              onPress={handleCreateOrder}>
+              <Text>{isSubmitting ? 'Creating order...' : 'Make order'}</Text>
+            </Button>
           </View>
         </>
       )}
