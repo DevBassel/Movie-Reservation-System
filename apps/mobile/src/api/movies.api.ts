@@ -1,4 +1,4 @@
-import type { Movie, PaginatedMovies } from '@/types/movie';
+import type { Movie, MovieSeatMap, PaginatedMovies } from '@/types/movie';
 
 import { apiClient } from './client';
 
@@ -18,6 +18,10 @@ export const moviesApi = {
   },
   getById: async (id: number, signal?: AbortSignal): Promise<Movie> => {
     const { data } = await apiClient.get<Movie>(`/movies/${id}`, { signal });
+    return data;
+  },
+  getSeats: async (id: number, signal?: AbortSignal): Promise<MovieSeatMap> => {
+    const { data } = await apiClient.get<MovieSeatMap>(`/movies/${id}/seats`, { signal });
     return data;
   },
 };

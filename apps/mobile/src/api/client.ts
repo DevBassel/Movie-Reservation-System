@@ -37,7 +37,7 @@ export const apiClient: AxiosInstance = create({
 });
 
 apiClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
-  console.log('API Request:', config.method, config.url);
+  console.log('API Request:', config.method, config.url, config.data, config.params);
   const token = await tokenStorage.getAccessToken();
   if (token) {
     config.headers.set('Authorization', `Bearer ${token}`);
@@ -47,7 +47,7 @@ apiClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) =>
 
 apiClient.interceptors.response.use(
   (response) => {
-    console.log('API Response:', response.status, response.config.url);
+    console.log('API Response:', response.status, response.config.url, response.data);
     return response;
   },
   async (error: AxiosError) => {

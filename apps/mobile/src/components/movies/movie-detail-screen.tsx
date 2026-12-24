@@ -3,72 +3,29 @@ import {
   Armchair,
   CalendarClock,
   CircleDollarSign,
-  Film,
   LayoutGrid,
   Ticket,
   Users,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { formatShowtime } from '@/lib/format';
-import type { Movie } from '@/types/movie';
 
+import { MovieScreenMonitor } from './movie-screen-monitor';
+import { MovieSeatsGrid } from './movie-seats-grid';
 import { useMovie } from './use-movie';
 
 type MovieDetailScreenProps = {
   movieId: number | null;
   onBack: () => void;
 };
-
-function MoviePoster({ movie }: { movie: Movie }) {
-  const poster = movie.poster;
-  const [loadedUri, setLoadedUri] = useState<string | null>(null);
-  const [failedUri, setFailedUri] = useState<string | null>(null);
-  const placeholderUri = poster?.lowUrl && poster.lowUrl !== poster.url ? poster.lowUrl : null;
-  const showHigh = Boolean(poster?.url) && failedUri !== poster?.url;
-  const isHighLoaded = loadedUri === poster?.url;
-
-  if (!poster?.url && !poster?.lowUrl) {
-    return (
-      <View className="bg-muted border-border h-80 w-56 items-center justify-center self-center overflow-hidden rounded-2xl border">
-        <Icon as={Film} className="text-muted-foreground size-12" />
-      </View>
-    );
-  }
-
-  return (
-    <View className="bg-muted border-border h-80 w-56 self-center overflow-hidden rounded-2xl border shadow-lg shadow-black/20">
-      {placeholderUri ? (
-        <Image
-          source={{ uri: placeholderUri }}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-          blurRadius={10}
-        />
-      ) : null}
-      {showHigh && poster.url ? (
-        <Image
-          source={{ uri: poster.url }}
-          style={[StyleSheet.absoluteFill, { opacity: isHighLoaded ? 1 : 0 }]}
-          resizeMode="cover"
-          onLoad={() => setLoadedUri(poster.url)}
-          onError={() => setFailedUri(poster.url)}
-        />
-      ) : poster.lowUrl && !poster.url ? (
-        <Image source={{ uri: poster.lowUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-      ) : null}
-    </View>
-  );
-}
 
 type DetailRowProps = {
   icon: LucideIcon;
@@ -99,7 +56,7 @@ function DetailLoading() {
         <Skeleton className="size-10 rounded-full" />
         <Skeleton className="h-5 w-32" />
       </View>
-      <Skeleton className="h-80 w-56 self-center rounded-2xl" />
+      <Skeleton className="aspect-video w-full rounded-2xl" />
       <View className="gap-2">
         <Skeleton className="h-7 w-3/4" />
         <Skeleton className="h-4 w-full" />
@@ -144,7 +101,9 @@ export function MovieDetailScreen({ movieId, onBack }: MovieDetailScreenProps) {
           className="rounded-full">
           <Icon as={ArrowLeft} className="text-foreground" />
         </Button>
-        <Text variant="large">Movie details</Text>
+        <Text variant="large" className="flex-1" numberOfLines={1}>
+          {movie?.title ?? 'Movie details'}
+        </Text>
       </View>
 
       {movieId === null ? (
@@ -178,52 +137,15 @@ export function MovieDetailScreen({ movieId, onBack }: MovieDetailScreenProps) {
         </Card>
       ) : (
         <>
-          <MoviePoster key={movie.poster?.url ?? movie.poster?.lowUrl} movie={movie} />
-
-          <View className="gap-3">
-            <View className="flex-row flex-wrap items-center gap-2">
-              {movie.category?.name ? (
-                <Badge variant="secondary">
-                  <Text>{movie.category.name}</Text>
-                </Badge>
-              ) : null}
-              <Badge variant="outline">
-                <Text>${Number(movie.price).toFixed(2)}</Text>
-              </Badge>
-            </View>
-
-            <Text variant="h3" className="text-left">
-              {movie.title}
-            </Text>
-            <Text className="leading-6">{movie.discription}</Text>
+          <View className="gap-5">
+            <DetailRow
+              icon={CalendarClock}
+              label="Showtime"
+              value={formatShowtime(movie.showtime)}
+            />
+            <MovieScreenMonitor key={movie.poster?.url ?? movie.poster?.lowUrl} movie={movie} />
+            <MovieSeatsGrid movieId={movie.id} />
           </View>
-
-          <Card className="gap-4 py-5">
-            <View className="gap-4 px-5">
-              <DetailRow
-                icon={CalendarClock}
-                label="Showtime"
-                value={formatShowtime(movie.showtime)}
-              />
-              <DetailRow
-                icon={Armchair}
-                label="Available seats"
-                value={`${Math.max(movie.seats - movie.reservs, 0)} of ${movie.seats}`}
-              />
-              <DetailRow
-                icon={LayoutGrid}
-                label="Seating layout"
-                value={`${movie.rows} rows x ${movie.seatsPerRow} seats per row`}
-              />
-              <DetailRow
-                icon={CircleDollarSign}
-                label="Ticket price"
-                value={`$${Number(movie.price).toFixed(2)}`}
-              />
-              <DetailRow icon={Ticket} label="Reserved seats" value={`${movie.reservs}`} />
-              <DetailRow icon={Users} label="Total capacity" value={`${movie.seats} seats`} />
-            </View>
-          </Card>
         </>
       )}
     </Screen>

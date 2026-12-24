@@ -33,3 +33,19 @@ export type PaginatedMovies = {
   page: number;
   limit: number;
 };
+
+export type MovieSeatStatus = 'available' | 'pending' | 'reserved';
+
+export type MovieSeat = {
+  label: string;
+  row: string;
+  column: number;
+  status: MovieSeatStatus;
+};
+
+export type MovieSeatMap = {
+  movieId: number;
+  rows: number;
+  seatsPerRow: number;
+  seats: MovieSeat[];
+};

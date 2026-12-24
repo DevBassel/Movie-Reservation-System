@@ -60,14 +60,7 @@ export default function TabsLayout() {
       />
       <Tabs.Screen name="sign-in" options={{ href: null }} />
       <Tabs.Screen name="sign-up" options={{ href: null }} />
-      <Tabs.Screen
-        name="movies"
-        options={{
-          title: 'Movies',
-          tabBarIcon: tabIcon(Clapperboard),
-          href: isAuthenticated ? undefined : null,
-        }}
-      />
+
       <Tabs.Screen
         name="tickets"
         options={{
