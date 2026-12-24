@@ -8,12 +8,12 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
+import { useAuth } from '@/hooks/use-auth';
 import { buildMovieSeats } from '@/lib/seat-layout';
 import { cn } from '@/lib/utils';
 import type { MovieSeat, MovieSeatStatus } from '@/types/movie';
 
 import { useMovieSeats } from './use-movie-seats';
-import { useAuth } from '@/hooks/use-auth';
 
 const MAX_SEATS = 5;
 
@@ -164,7 +164,10 @@ export function MovieSeatsGrid({
     if (selectedSeats.length === 0 || isSubmitting) return;
 
     if (!isAuthenticated) {
-      router.push('/sign-in');
+      router.push({
+        pathname: '/sign-in',
+        params: { returnTo: `/movie/${movieId}` },
+      });
       return;
     }
 
@@ -321,7 +324,7 @@ export function MovieSeatsGrid({
               className="w-full"
               disabled={selectedSeats.length === 0 || isSubmitting}
               onPress={handleCreateOrder}>
-              <Text>{isSubmitting ? 'Creating order...' : 'Make order'}</Text>
+              <Text>{isSubmitting ? 'Reserving...' : 'Reserve seats'}</Text>
             </Button>
           </View>
         </>

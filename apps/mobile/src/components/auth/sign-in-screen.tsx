@@ -12,11 +12,18 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { useAuth } from '@/hooks/use-auth';
+import { getReturnToHref, getReturnToParam } from '@/lib/auth-return';
 
 export function SignInScreen() {
   const { isAuthenticated, login } = useAuth();
   const router = useRouter();
-  const params = useLocalSearchParams<{ email?: string; registered?: string }>();
+  const params = useLocalSearchParams<{
+    email?: string;
+    registered?: string;
+    returnTo?: string | string[];
+  }>();
+  const returnTo = getReturnToParam(params.returnTo);
+  const returnToHref = getReturnToHref(params.returnTo);
   const paramEmail = typeof params.email === 'string' ? params.email : '';
   const [lastParamEmail, setLastParamEmail] = useState(paramEmail);
   const [email, setEmail] = useState(paramEmail);
@@ -36,7 +43,7 @@ export function SignInScreen() {
   const showRegisteredNotice = params.registered === '1';
 
   if (isAuthenticated) {
-    return <Redirect href="/" />;
+    return <Redirect href={returnToHref} />;
   }
 
   const clearFieldError = (field: keyof LoginErrors) => {
@@ -124,7 +131,12 @@ export function SignInScreen() {
           size="sm"
           className="px-1"
           disabled={isSubmitting}
-          onPress={() => router.push('/sign-up')}>
+          onPress={() =>
+            router.push({
+              pathname: '/sign-up',
+              params: returnTo ? { returnTo } : {},
+            })
+          }>
           <Text>Create an account</Text>
         </Button>
       </View>

@@ -1,4 +1,4 @@
-import { Redirect, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowRight } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -12,10 +12,14 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Text } from '@/components/ui/text';
 import { useAuth } from '@/hooks/use-auth';
+import { getReturnToHref, getReturnToParam } from '@/lib/auth-return';
 
 export function SignUpScreen() {
   const { isAuthenticated, register } = useAuth();
   const router = useRouter();
+  const params = useLocalSearchParams<{ returnTo?: string | string[] }>();
+  const returnTo = getReturnToParam(params.returnTo);
+  const returnToHref = getReturnToHref(params.returnTo);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -25,7 +29,7 @@ export function SignUpScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (isAuthenticated) {
-    return <Redirect href="/" />;
+    return <Redirect href={returnToHref} />;
   }
 
   const navigateToSignIn = () => {
@@ -33,7 +37,10 @@ export function SignUpScreen() {
       router.back();
       return;
     }
-    router.replace('/sign-in');
+    router.replace({
+      pathname: '/sign-in',
+      params: returnTo ? { returnTo } : {},
+    });
   };
 
   const clearFieldError = (field: keyof SignupErrors) => {
@@ -58,7 +65,11 @@ export function SignUpScreen() {
       if (!result.signedIn) {
         router.replace({
           pathname: '/sign-in',
-          params: { email: normalizedEmail, registered: '1' },
+          params: {
+            email: normalizedEmail,
+            registered: '1',
+            ...(returnTo ? { returnTo } : {}),
+          },
         });
       }
     } catch (error) {
