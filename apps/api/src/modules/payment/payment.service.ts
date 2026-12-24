@@ -54,8 +54,11 @@ export class PaymentService {
       )
         throw new BadRequestException('payment does not belong to this order');
 
-      if (existing.status === 'succeeded')
+      if (existing.status === 'succeeded') {
+        // Webhook may have been lost; fulfill idempotently before rejecting.
+        await this.successPaymentHandel(existing.metadata);
         throw new BadRequestException('this order already payed');
+      }
       if (existing.status === 'canceled')
         throw new BadRequestException('this payment is canceled');
 

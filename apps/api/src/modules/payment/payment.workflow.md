@@ -26,7 +26,7 @@ flowchart TD
     I --> J{"Metadata orderId and userId match?"}
     J -- "No" --> K["400: payment does not belong to this order"]
     J -- "Yes" --> L{"Intent status"}
-    L -- "succeeded" --> M["400: this order already payed"]
+    L -- "succeeded" --> M["successPaymentHandel (idempotent fulfill) then 400: this order already payed"]
     L -- "canceled" --> N["400: this payment is canceled"]
     L -- "other active" --> O["Return existing { paymentId, amount, client_secret }"]
     H -- "No" --> P["createPaymentIntent amount=round(total*100) usd"]
@@ -98,6 +98,7 @@ sequenceDiagram
 ## Rules and Quirks
 
 - `POST /payment/pay` returns `{ paymentId, amount, client_secret }`; existing active payment intents are reused after metadata ownership verification.
+- If an existing payment intent is already `succeeded` (e.g. webhook lost), `pay` runs idempotent success fulfillment (reservation + mark succeeded + email) before rejecting with `400: this order already payed`.
 - Amount is charged in cents: `Math.round(order.total * 100)`; currency is `usd`.
 - Payment creation uses idempotency key `payment-intent-${orderId}`; refund uses `refund-${paymentId}`.
 - Stripe webhook is public but verifies `req.rawBody` against `STRIPE_WEBHOOK_SK`; `main.ts` enables `rawBody: true`.
