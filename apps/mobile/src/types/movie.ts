@@ -47,5 +47,6 @@ export type MovieSeatMap = {
   movieId: number;
   rows: number;
   seatsPerRow: number;
-  seats: MovieSeat[];
+  reservedSeats: string[];
+  pendingSeats: string[];
 };

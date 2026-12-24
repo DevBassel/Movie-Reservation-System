@@ -88,10 +88,10 @@ flowchart TD
     E --> G["Load PENDING Orders with expiresAt > now"]
     F --> H["Reserved seat labels set"]
     G --> I["Pending seat labels set"]
-    H --> J["Generate all seat labels row-by-row"]
+    H --> J["Filter labels to layout"]
     I --> J
-    J --> K["Status: reserved > pending > available"]
-    K --> L["Return { movieId, rows, seatsPerRow, seats[] }"]
+    J --> K["Dedupe labels; reserved wins over pending"]
+    K --> L["Return { movieId, rows, seatsPerRow, reservedSeats[], pendingSeats[] }"]
 ```
 
 ## Update Movie Flow

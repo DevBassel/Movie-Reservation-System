@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
+import { buildMovieSeats } from '@/lib/seat-layout';
 import { cn } from '@/lib/utils';
 import type { MovieSeat, MovieSeatStatus } from '@/types/movie';
 
@@ -90,9 +91,10 @@ function SeatsLoading() {
 
 export function MovieSeatsGrid({ movieId }: { movieId: number }) {
   const { seatMap, isLoading, error, retry } = useMovieSeats(movieId);
-  const rows = seatMap ? groupSeatsByRow(seatMap.seats) : [];
-  const totalSeats = seatMap?.seats.length ?? 0;
-  const reservedSeats = seatMap?.seats.filter((seat) => seat.status === 'reserved').length ?? 0;
+  const seats = seatMap ? buildMovieSeats(seatMap) : [];
+  const rows = groupSeatsByRow(seats);
+  const totalSeats = seats.length;
+  const reservedSeats = seatMap?.reservedSeats.length ?? 0;
 
   return (
     <View className="w-full items-center gap-4">

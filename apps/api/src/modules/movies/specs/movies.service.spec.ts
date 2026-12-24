@@ -108,7 +108,8 @@ describe('MoviesService', () => {
       movieId: 1,
       rows: 2,
       seatsPerRow: 10,
-      seats: [],
+      reservedSeats: ['A1'],
+      pendingSeats: ['B2'],
     };
     jest.spyOn(service, 'getSeatMap').mockResolvedValue(seatMap);
     expect(await service.getSeatMap(1)).toBe(seatMap);

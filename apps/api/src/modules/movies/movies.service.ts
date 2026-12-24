@@ -24,8 +24,6 @@ import {
   isSeatLabelInLayout,
   MovieLayout,
   resolveMovieLayout,
-  rowLetter,
-  seatLabel,
 } from './utils/seat-layout';
 
 @Injectable()
@@ -366,40 +364,25 @@ export class MoviesService {
     ]);
 
     const reservedLabels = new Set(
-      reservats.flatMap((reservat) => reservat.seatLabels ?? []),
+      reservats
+        .flatMap((reservat) => reservat.seatLabels ?? [])
+        .filter((label) => isSeatLabelInLayout(label, layout)),
     );
     const pendingLabels = new Set(
-      pendingOrders.flatMap((order) => order.seatLabels ?? []),
+      pendingOrders
+        .flatMap((order) => order.seatLabels ?? [])
+        .filter(
+          (label) =>
+            isSeatLabelInLayout(label, layout) && !reservedLabels.has(label),
+        ),
     );
-
-    const seats: Array<{
-      label: string;
-      row: string;
-      column: number;
-      status: 'available' | 'pending' | 'reserved';
-    }> = [];
-
-    for (let rowIndex = 0; rowIndex < layout.rows; rowIndex += 1) {
-      for (let column = 1; column <= layout.seatsPerRow; column += 1) {
-        const label = seatLabel(rowIndex, column);
-        seats.push({
-          label,
-          row: rowLetter(rowIndex),
-          column,
-          status: reservedLabels.has(label)
-            ? 'reserved'
-            : pendingLabels.has(label)
-              ? 'pending'
-              : 'available',
-        });
-      }
-    }
 
     return {
       movieId: movie.id,
       rows: layout.rows,
       seatsPerRow: layout.seatsPerRow,
-      seats,
+      reservedSeats: Array.from(reservedLabels),
+      pendingSeats: Array.from(pendingLabels),
     };
   }
 
