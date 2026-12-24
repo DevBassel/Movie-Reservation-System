@@ -52,7 +52,7 @@ apps/mobile/
           index.tsx                 Home: hero, foundation checklist, API connection card
           movies.tsx                Movies placeholder
           tickets.tsx               Tickets placeholder
-          profile.tsx               Profile: signed-in email + sign out
+          profile.tsx               Profile: appearance theme switcher, signed-in email, sign out
     components/
       screen.tsx                    Safe-area + ScrollView/View shell, max width 720
       feature-placeholder.tsx       Empty-state/placeholder layout used by stub tabs
@@ -68,6 +68,7 @@ apps/mobile/
     hooks/use-auth.ts               Auth context hook
     providers/                      AuthProvider + AuthContext (session hydrate/login/register/logout)
     lib/theme.ts                    React Navigation light/dark colors (mirrors src/global.css palette)
+    lib/theme-preference.ts         Persisted light/dark/system theme preference + Uniwind theme application
     lib/utils.ts                    cn() helper (clsx + tailwind-merge)
     api/client.ts                   Axios apiClient, toApiError, ApiError, unauthorized handler
     api/auth.api.ts                 POST /auth/login and POST /auth/register calls
@@ -82,7 +83,7 @@ apps/mobile/
 ## Conventions & guidelines for agents
 
 - **UI stack:** Use React Native Reusables components (`@/components/ui/*`) and Uniwind `className` Tailwind utilities for all UI work. Do not add NativeWind (`cssInterop`, `remapProps`, `tailwind.config.js`) or reintroduce custom StyleSheet primitives.
-- **Theme tokens:** Define/extend colors as CSS variables in `src/global.css` under both `@variant light` and `@variant dark` (all themes must define the same variable set). Use semantic classes (`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, `bg-primary`, `text-primary-foreground`). Keep `src/lib/theme.ts` colors in sync for React Navigation. Uniwind follows the device color scheme automatically; use `Uniwind.setTheme` / `useUniwind` only when theme switching is needed.
+- **Theme tokens:** Define/extend colors as CSS variables in `src/global.css` under both `@variant light` and `@variant dark` (all themes must define the same variable set). Use semantic classes (`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, `bg-primary`, `text-primary-foreground`). Keep `src/lib/theme.ts` colors in sync for React Navigation. Uniwind follows the device color scheme automatically; the profile screen uses `Uniwind.setTheme` via `src/lib/theme-preference.ts` to switch between light, dark, and system and persist the choice.
 - **No dynamic class names:** Tailwind scans at build time. Never interpolate classes like `bg-${color}-500`; use literal strings, maps, or ternaries.
 - **Adding Reusables components:** Run `pnpm --filter movie_reservation_mobile ui:add <component>` or copy the registry source from `https://reactnativereusables.com/r/uniwind/<name>.json` and fix imports to `@/components/ui/*` and `@/lib/utils`. Add required `@rn-primitives/*` deps with pnpm.
 - **Icons:** Use `lucide-react-native` via `<Icon as={SomeIcon} />`. Do not install `@expo/vector-icons`.

@@ -71,7 +71,7 @@ apps/mobile/
           index.tsx               Home
           movies.tsx              Movies placeholder
           tickets.tsx             Tickets placeholder
-          profile.tsx             Profile with signed-in email + sign out
+          profile.tsx             Profile with appearance theme switcher, signed-in email + sign out
     components/
       screen.tsx                  Safe-area layout shell (ScrollView/View, max width 720)
       feature-placeholder.tsx     Empty-state/placeholder layout used by stub tabs
@@ -81,6 +81,7 @@ apps/mobile/
     hooks/use-auth.ts             Auth context hook
     providers/                    AuthProvider + AuthContext
     lib/theme.ts                  React Navigation theme colors synced with global.css
+    lib/theme-preference.ts       Persisted light/dark/system theme preference applied through Uniwind
     lib/utils.ts                  cn() helper (clsx + tailwind-merge)
     api/                          Axios client, auth API, token storage, API constants and error helpers
     types/                        Auth types, CSS side-effect import typing, EXPO_PUBLIC_* env typings
@@ -89,7 +90,7 @@ apps/mobile/
 ## UI conventions
 
 - Use React Native Reusables components from `@/components/ui/*` (`Button`, `Text`, `Card*`, `Badge`, `Icon`, `Input`) and Uniwind `className` styling. Add more components with `pnpm --filter movie_reservation_mobile ui:add <component>`.
-- Theme colors live in `src/global.css` as CSS variables (`--color-background`, `--color-primary`, etc.) and switch automatically between light and dark via Uniwind. `src/lib/theme.ts` mirrors the palette for React Navigation chrome.
+- Theme colors live in `src/global.css` as CSS variables (`--color-background`, `--color-primary`, etc.) and switch automatically between light and dark via Uniwind. `src/lib/theme.ts` mirrors the palette for React Navigation chrome. The profile screen provides a Light / Dark / System theme switch, persisted through `src/lib/theme-preference.ts` and applied with `Uniwind.setTheme`.
 - Use themed classes (`bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-card`, `bg-primary`, `text-primary-foreground`) instead of hard-coded palette values in screens.
 - Use `@/components/screen` to keep top safe-area padding, scrolling, and max-width layout consistent. Tab headers are hidden; each screen renders its own title.
 - Prefer `lucide-react-native` icons through `Icon` from `@/components/ui/icon`. No `@expo/vector-icons` dependency is needed.
