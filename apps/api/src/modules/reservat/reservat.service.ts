@@ -11,6 +11,7 @@ import { Repository } from 'typeorm';
 import { Movie } from '../movies/entities/movie.entity';
 import type { JwtPayload } from '../auth/dto/jwt-payload.dto';
 import { MediaService } from '../media/media.service';
+import { pagination } from 'src/common/pagination/pagination';
 import {
   findInvalidSeatLabels,
   resolveMovieLayout,
@@ -86,12 +87,13 @@ export class ReservatService {
     });
   }
 
-  async findAll(user: JwtPayload) {
+  async findAll(user: JwtPayload, page: number = 1, limit: number = 10) {
     const Q = this.reservatRepo
       .createQueryBuilder('reservat')
       .leftJoinAndSelect('reservat.movie', 'movie')
       .leftJoinAndSelect('movie.poster', 'poster')
       .where('reservat.userId = :id', { id: user.id })
+      .orderBy('reservat.createdAt', 'DESC')
       // don't kill performans with select *
       .select([
         'reservat.id',
@@ -106,10 +108,13 @@ export class ReservatService {
         'poster.lowUrl',
       ]);
 
-    const reservats = await Q.getMany();
-    return reservats.map((reservat) =>
-      this.mediaService.withPublicMoviePoster(reservat),
-    );
+    const result = await pagination(Q, page, limit);
+    return {
+      ...result,
+      data: result.data.map((reservat) =>
+        this.mediaService.withPublicMoviePoster(reservat),
+      ),
+    };
   }
 
   async findAllOfUssers(showtime: Date, currentDate: Date) {

@@ -44,10 +44,11 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["GET /reservat"] --> B["Query Reservats where userId = current user"]
+    A["GET /reservat?page&limit"] --> B["Query user's Reservats ORDER BY createdAt DESC"]
     B --> C["Join movie + poster, explicit selects"]
-    C --> D["Map public poster URLs"]
-    D --> E["Return array"]
+    C --> D["pagination(): page >= 1, limit clamped 10..20"]
+    D --> E["Map public poster URLs"]
+    E --> F["Return { data, total, pages, page, limit }"]
     F["GET /reservat/:id"] --> G["Query Reservat id AND userId = current user"]
     G --> H["Join movie + poster, explicit selects"]
     H --> I{"Found?"}

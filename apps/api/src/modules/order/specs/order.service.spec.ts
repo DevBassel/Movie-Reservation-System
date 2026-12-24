@@ -105,7 +105,10 @@ describe('OrderService', () => {
     paymentService = { cancelPayment: jest.fn().mockResolvedValue(undefined) };
     reservatService = { remove: jest.fn() };
     emailsService = { sendEmail: jest.fn() };
-    mediaService = { withPublicPoster: jest.fn((entity) => entity) };
+    mediaService = {
+      withPublicPoster: jest.fn((entity) => entity),
+      withPublicMoviePoster: jest.fn((entity) => entity),
+    };
 
     service = new OrderService(
       orderRepo,
@@ -306,6 +309,7 @@ describe('OrderService', () => {
   describe('findAll', () => {
     it('returns paginated orders', async () => {
       const qb = {
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
         where: jest.fn().mockReturnThis(),
         orderBy: jest.fn().mockReturnThis(),
         select: jest.fn().mockReturnThis(),
@@ -317,6 +321,12 @@ describe('OrderService', () => {
 
       const result = await service.findAll(USER, 1, 10);
 
+      expect(qb.leftJoinAndSelect).toHaveBeenCalledWith('ord.movie', 'movie');
+      expect(qb.leftJoinAndSelect).toHaveBeenCalledWith(
+        'movie.poster',
+        'poster',
+      );
+      expect(mediaService.withPublicMoviePoster).toHaveBeenCalledWith(ORDER);
       expect(result).toMatchObject({
         data: [ORDER],
         total: 1,

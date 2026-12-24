@@ -1,6 +1,7 @@
 export { authApi } from './auth.api';
 export { moviesApi, type MoviesQuery } from './movies.api';
-export { ordersApi } from './orders.api';
+export { ordersApi, type OrdersQuery } from './orders.api';
+export { reservatsApi, type ReservatsQuery } from './reservats.api';
 export { paymentsApi, type PaymentIntentResponse } from './payments.api';
 export {
   apiClient,

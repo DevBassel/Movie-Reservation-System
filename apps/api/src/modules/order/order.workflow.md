@@ -83,8 +83,10 @@ stateDiagram-v2
 ```mermaid
 flowchart TD
     A["GET /order?page&limit"] --> B["Query user's orders ORDER BY createdAt DESC"]
-    B --> C["pagination(): page >= 1, limit clamped 10..20"]
-    C --> D["Return { data, total, pages, page, limit }"]
+    B --> C["Join movie + poster, explicit selects"]
+    C --> D["pagination(): page >= 1, limit clamped 10..20"]
+    D --> E["Map public poster URLs"]
+    E --> F["Return { data, total, pages, page, limit }"]
 
     E["GET /order/:id"] --> F["Query order id AND userId plus movie fields"]
     F --> G{"Found?"}
@@ -128,4 +130,4 @@ flowchart LR
 - `OrderModule` and `PaymentModule` are circular and wired with `forwardRef`.
 - `OrderExpiryService` starts its cron job on module init and cancels it on destroy; it catches/logs errors and returns `0` on failure.
 - `OrderService.remove` deletes the order row after canceling payment and removing its reservation, including for paid orders.
-- `findAll` does not join movie/poster; `findOne` joins selected movie fields only.
+- `findAll` joins selected movie fields + poster and maps public poster URLs; `findOne` joins selected movie fields only (no poster).

@@ -8,6 +8,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react-native';
+import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/screen';
@@ -17,10 +18,12 @@ import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { formatShowtime } from '@/lib/format';
+import { buildMovieSeats } from '@/lib/seat-layout';
 
 import { MovieScreenMonitor } from './movie-screen-monitor';
 import { MovieSeatsGrid } from './movie-seats-grid';
 import { useMovie } from './use-movie';
+import { useMovieSeats } from './use-movie-seats';
 
 type MovieDetailScreenProps = {
   movieId: number | null;
@@ -73,12 +76,39 @@ function DetailLoading() {
 
 export function MovieDetailScreen({ movieId, onBack }: MovieDetailScreenProps) {
   const { movie, error, isLoading, retry } = useMovie(movieId);
+  const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
+  const {
+    seatMap,
+    error: seatsError,
+    isLoading: isSeatsLoading,
+    isRefreshing: isSeatsRefreshing,
+    retry: retrySeats,
+    refresh: refreshSeats,
+  } = useMovieSeats(movie?.id ?? null);
 
   const backgroundUri = movie?.poster?.url ?? movie?.poster?.lowUrl ?? null;
+
+  const handleRefreshSeats = async () => {
+    const refreshedSeatMap = await refreshSeats();
+    if (!refreshedSeatMap) return;
+
+    const availableLabels = new Set(
+      buildMovieSeats(refreshedSeatMap)
+        .filter((seat) => seat.status === 'available')
+        .map((seat) => seat.label),
+    );
+
+    setSelectedSeats((current) => {
+      const next = current.filter((label) => availableLabels.has(label));
+      return next.length === current.length ? current : next;
+    });
+  };
 
   return (
     <Screen
       contentContainerClassName="gap-6 pt-4 pb-16"
+      refreshing={isSeatsRefreshing}
+      onRefresh={movie ? () => void handleRefreshSeats() : undefined}
       background={
         backgroundUri ? (
           <>
@@ -144,7 +174,18 @@ export function MovieDetailScreen({ movieId, onBack }: MovieDetailScreenProps) {
               value={formatShowtime(movie.showtime)}
             />
             <MovieScreenMonitor key={movie.poster?.url ?? movie.poster?.lowUrl} movie={movie} />
-            <MovieSeatsGrid movieId={movie.id} movieTitle={movie.title} price={movie.price} />
+            <MovieSeatsGrid
+              movieId={movie.id}
+              movieTitle={movie.title}
+              price={movie.price}
+              seatMap={seatMap}
+              error={seatsError}
+              isLoading={isSeatsLoading}
+              onRetry={retrySeats}
+              onRefresh={() => void handleRefreshSeats()}
+              selectedSeats={selectedSeats}
+              onSelectedSeatsChange={setSelectedSeats}
+            />
           </View>
         </>
       )}

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { RefreshCw } from 'lucide-react-native';
-import { useState } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { ordersApi, toApiError } from '@/api';
@@ -11,9 +11,7 @@ import { Text } from '@/components/ui/text';
 import { useAuth } from '@/hooks/use-auth';
 import { buildMovieSeats } from '@/lib/seat-layout';
 import { cn } from '@/lib/utils';
-import type { MovieSeat, MovieSeatStatus } from '@/types/movie';
-
-import { useMovieSeats } from './use-movie-seats';
+import type { MovieSeat, MovieSeatMap, MovieSeatStatus } from '@/types/movie';
 
 const MAX_SEATS = 5;
 
@@ -120,14 +118,26 @@ export function MovieSeatsGrid({
   movieId,
   movieTitle,
   price,
+  seatMap,
+  error,
+  isLoading,
+  onRetry,
+  onRefresh,
+  selectedSeats,
+  onSelectedSeatsChange,
 }: {
   movieId: number;
   movieTitle: string;
   price: number;
+  seatMap: MovieSeatMap | null;
+  error: string | null;
+  isLoading: boolean;
+  onRetry: () => void;
+  onRefresh: () => void;
+  selectedSeats: string[];
+  onSelectedSeatsChange: Dispatch<SetStateAction<string[]>>;
 }) {
   const router = useRouter();
-  const { seatMap, isLoading, error, retry } = useMovieSeats(movieId);
-  const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -146,7 +156,7 @@ export function MovieSeatsGrid({
     setSubmitError(null);
 
     if (selectedSet.has(seat.label)) {
-      setSelectedSeats((current) => current.filter((label) => label !== seat.label));
+      onSelectedSeatsChange((current) => current.filter((label) => label !== seat.label));
       setNotice(null);
       return;
     }
@@ -156,7 +166,7 @@ export function MovieSeatsGrid({
       return;
     }
 
-    setSelectedSeats((current) => [...current, seat.label]);
+    onSelectedSeatsChange((current) => [...current, seat.label]);
     setNotice(null);
   };
 
@@ -180,8 +190,8 @@ export function MovieSeatsGrid({
         movieId,
         seatLabels: selectedSeats,
       });
-      setSelectedSeats([]);
-      retry();
+      onSelectedSeatsChange([]);
+      onRetry();
       router.push({
         pathname: '/payment/[orderId]',
         params: {
@@ -207,12 +217,12 @@ export function MovieSeatsGrid({
     <View className="w-full items-center gap-4">
       {isLoading ? (
         <SeatsLoading />
-      ) : error || !seatMap ? (
+      ) : !seatMap ? (
         <View className="items-center gap-2 py-2">
           <Text variant="muted" className="text-center">
             {error ?? 'Could not load seats'}
           </Text>
-          <Button variant="outline" size="sm" onPress={retry}>
+          <Button variant="outline" size="sm" onPress={onRetry}>
             <Icon as={RefreshCw} className="size-3.5" />
             <Text>Try again</Text>
           </Button>
@@ -225,6 +235,18 @@ export function MovieSeatsGrid({
               Reserved {reservedSeats} of {totalSeats}
             </Text>
           </View>
+
+          {error ? (
+            <View className="items-center gap-2">
+              <Text variant="small" className="text-destructive text-center">
+                {error}
+              </Text>
+              <Button variant="outline" size="sm" onPress={onRefresh}>
+                <Icon as={RefreshCw} className="size-3.5" />
+                <Text>Try again</Text>
+              </Button>
+            </View>
+          ) : null}
 
           <ScrollView
             horizontal

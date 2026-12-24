@@ -271,6 +271,8 @@ export class OrderService {
   findAll(user: JwtPayload, page: number = 1, limit: number = 10) {
     const Q = this.orderRepo
       .createQueryBuilder('ord')
+      .leftJoinAndSelect('ord.movie', 'movie')
+      .leftJoinAndSelect('movie.poster', 'poster')
       .where('ord.userId = :userId', { userId: user.id })
       .orderBy('ord.createdAt', 'DESC')
       .select([
@@ -285,9 +287,23 @@ export class OrderService {
         'ord.createdAt',
         'ord.updatedAt',
         'ord.paymentId',
+        'movie.id',
+        'movie.title',
+        'movie.slug',
+        'movie.discription',
+        'movie.showtime',
+        'movie.price',
+        'poster.id',
+        'poster.url',
+        'poster.lowUrl',
       ]);
 
-    return pagination(Q, page, limit);
+    return pagination(Q, page, limit).then((result) => ({
+      ...result,
+      data: result.data.map((order) =>
+        this.mediaService.withPublicMoviePoster(order),
+      ),
+    }));
   }
 
   async findOne(id: number, userId: number) {

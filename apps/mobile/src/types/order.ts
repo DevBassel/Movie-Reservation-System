@@ -1,3 +1,5 @@
+import type { Paginated } from './pagination';
+
 export type OrderStatus = 'pending' | 'failed' | 'canceled' | 'successed';
 
 export type Order = {
@@ -20,7 +22,14 @@ export type OrderMovie = {
   seats: number;
   reservs: number;
   price: number;
+  poster?: {
+    id?: number;
+    url?: string | null;
+    lowUrl?: string | null;
+  } | null;
 };
+
+export type PaginatedOrders = Paginated<Order & { movie?: OrderMovie | null }>;
 
 export type OrderDetails = Order & {
   movie?: OrderMovie | null;

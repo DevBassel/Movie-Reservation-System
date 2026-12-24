@@ -179,6 +179,36 @@ describe('ReservatService', () => {
     });
   });
 
+  describe('findAll', () => {
+    it('returns paginated reservations with public posters', async () => {
+      const qb = {
+        leftJoinAndSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest.fn().mockResolvedValue([[RESERVAT], 12]),
+      };
+      reservatRepo.createQueryBuilder.mockReturnValue(qb);
+
+      const result = await service.findAll(USER, 2, 10);
+
+      expect(qb.where).toHaveBeenCalledWith('reservat.userId = :id', {
+        id: USER.id,
+      });
+      expect(qb.skip).toHaveBeenCalledWith(10);
+      expect(qb.take).toHaveBeenCalledWith(10);
+      expect(result).toEqual({
+        data: [RESERVAT],
+        total: 12,
+        pages: 2,
+        page: 2,
+        limit: 10,
+      });
+    });
+  });
+
   describe('remove', () => {
     it('locks movie row, decrements reservs by reservation seats, and deletes reservation', async () => {
       reservatRepo.findOne.mockResolvedValue(RESERVAT);
