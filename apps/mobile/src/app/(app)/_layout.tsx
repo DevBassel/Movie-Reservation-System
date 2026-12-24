@@ -20,6 +20,7 @@ export default function AppLayout() {
       }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="movie/[id]" />
+      <Stack.Screen name="payment/[orderId]" />
     </Stack>
   );
 }

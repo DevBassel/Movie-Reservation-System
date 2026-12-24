@@ -20,6 +20,7 @@
   "dependencies": {
     "@rn-primitives/portal": "^1.5.3",
     "@rn-primitives/slot": "^1.5.2",
+    "@stripe/stripe-react-native": "^0.88.1",
     "axios": "^1.23.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

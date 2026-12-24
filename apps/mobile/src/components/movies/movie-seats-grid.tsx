@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { RefreshCw } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -7,13 +8,12 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
-import { formatShowtime } from '@/lib/format';
 import { buildMovieSeats } from '@/lib/seat-layout';
 import { cn } from '@/lib/utils';
 import type { MovieSeat, MovieSeatStatus } from '@/types/movie';
-import type { Order } from '@/types/order';
 
 import { useMovieSeats } from './use-movie-seats';
+import { useAuth } from '@/hooks/use-auth';
 
 const MAX_SEATS = 5;
 
@@ -116,13 +116,22 @@ function SeatsLoading() {
   );
 }
 
-export function MovieSeatsGrid({ movieId, price }: { movieId: number; price: number }) {
+export function MovieSeatsGrid({
+  movieId,
+  movieTitle,
+  price,
+}: {
+  movieId: number;
+  movieTitle: string;
+  price: number;
+}) {
+  const router = useRouter();
   const { seatMap, isLoading, error, retry } = useMovieSeats(movieId);
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [createdOrder, setCreatedOrder] = useState<Order | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { isAuthenticated } = useAuth();
 
   const seats = seatMap ? buildMovieSeats(seatMap) : [];
   const rows = groupSeatsByRow(seats);
@@ -135,7 +144,6 @@ export function MovieSeatsGrid({ movieId, price }: { movieId: number; price: num
     if (seat.status !== 'available') return;
 
     setSubmitError(null);
-    setCreatedOrder(null);
 
     if (selectedSet.has(seat.label)) {
       setSelectedSeats((current) => current.filter((label) => label !== seat.label));
@@ -155,19 +163,36 @@ export function MovieSeatsGrid({ movieId, price }: { movieId: number; price: num
   const handleCreateOrder = async () => {
     if (selectedSeats.length === 0 || isSubmitting) return;
 
+    if (!isAuthenticated) {
+      router.push('/sign-in');
+      return;
+    }
+
     setIsSubmitting(true);
     setSubmitError(null);
     setNotice(null);
-    setCreatedOrder(null);
 
     try {
       const order = await ordersApi.create({
         movieId,
         seatLabels: selectedSeats,
       });
-      setCreatedOrder(order);
       setSelectedSeats([]);
       retry();
+      router.push({
+        pathname: '/payment/[orderId]',
+        params: {
+          orderId: String(order.id),
+          movieId: String(order.movieId),
+          movieTitle,
+          seats: String(order.seats),
+          seatLabels: JSON.stringify(order.seatLabels),
+          total: String(order.total),
+          status: order.status,
+          expiresAt: order.expiresAt ?? '',
+          createdAt: order.createdAt ?? '',
+        },
+      });
     } catch (requestError: unknown) {
       setSubmitError(toApiError(requestError).message);
     } finally {
@@ -289,23 +314,6 @@ export function MovieSeatsGrid({ movieId, price }: { movieId: number; price: num
               <Text variant="small" className="text-destructive">
                 {submitError}
               </Text>
-            ) : null}
-
-            {createdOrder ? (
-              <View className="border-success/40 bg-success/10 gap-1 rounded-md border p-3">
-                <Text variant="small" className="text-success font-semibold">
-                  Order #{createdOrder.id} created
-                </Text>
-                <Text variant="small" className="text-muted-foreground">
-                  Seats {createdOrder.seatLabels.join(', ')} · total $
-                  {Number(createdOrder.total).toFixed(2)}
-                </Text>
-                {createdOrder.expiresAt ? (
-                  <Text variant="small" className="text-muted-foreground">
-                    Pay before {formatShowtime(createdOrder.expiresAt)} to keep your seats.
-                  </Text>
-                ) : null}
-              </View>
             ) : null}
 
             <Button

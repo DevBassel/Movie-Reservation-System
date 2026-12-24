@@ -6,26 +6,23 @@ import { sendEmail } from './interfaces/send-email.interface';
 
 @Injectable()
 export class EmailsService {
-  private readonly config: IEmail;
   private readonly transporter: nodemailer.Transporter;
 
-  constructor(configService: ConfigService<IENV>) {
-    this.config = configService.getOrThrow<IEmail>('email');
+  constructor(private readonly config: ConfigService<IENV>) {
+    const { host, port, secure, password, user } =
+      this.config.getOrThrow<IEmail>('email');
     this.transporter = nodemailer.createTransport({
-      host: this.config.host,
-      port: this.config.port,
-      secure: this.config.secure,
-      auth:
-        this.config.user && this.config.password
-          ? { user: this.config.user, pass: this.config.password }
-          : undefined,
+      host,
+      port: port,
+      secure: secure,
+      auth: user && password ? { user: user, pass: password } : undefined,
     });
   }
 
   sendEmail(data: sendEmail) {
     this.transporter.sendMail(
       {
-        from: this.config.user,
+        from: this.config.getOrThrow<IEmail>('email').user,
         ...data,
       },
       (err, info) => {

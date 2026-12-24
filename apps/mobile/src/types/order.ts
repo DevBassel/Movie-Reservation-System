@@ -11,6 +11,24 @@ export type Order = {
   createdAt: string;
 };
 
+export type OrderMovie = {
+  id: number;
+  title: string;
+  slug: string;
+  discription: string;
+  showtime: string;
+  seats: number;
+  reservs: number;
+  price: number;
+};
+
+export type OrderDetails = Order & {
+  movie?: OrderMovie | null;
+  reservatId?: number | null;
+  paymentId?: string | null;
+  updatedAt?: string;
+};
+
 export type CreateOrderPayload = {
   movieId: number;
   seatLabels: string[];

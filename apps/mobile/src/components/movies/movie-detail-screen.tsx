@@ -144,7 +144,7 @@ export function MovieDetailScreen({ movieId, onBack }: MovieDetailScreenProps) {
               value={formatShowtime(movie.showtime)}
             />
             <MovieScreenMonitor key={movie.poster?.url ?? movie.poster?.lowUrl} movie={movie} />
-            <MovieSeatsGrid movieId={movie.id} price={movie.price} />
+            <MovieSeatsGrid movieId={movie.id} movieTitle={movie.title} price={movie.price} />
           </View>
         </>
       )}

@@ -8,7 +8,9 @@ import 'react-native-reanimated';
 import { useUniwind } from 'uniwind';
 
 import { AppLoadingSkeleton } from '@/components/app-loading-skeleton';
+import { env } from '@/config/env';
 import { useAuth } from '@/hooks/use-auth';
+import { getStripeModule } from '@/lib/stripe';
 import { NAV_THEME } from '@/lib/theme';
 import { AuthProvider } from '@/providers/auth-provider';
 
@@ -46,9 +48,18 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
-  return (
+  const StripeProvider = getStripeModule()?.StripeProvider;
+  const content = (
     <AuthProvider>
       <RootNavigator />
     </AuthProvider>
+  );
+
+  if (!StripeProvider || !env.stripePk) return content;
+
+  return (
+    <StripeProvider publishableKey={env.stripePk} urlScheme="moviereservation">
+      {content}
+    </StripeProvider>
   );
 }
