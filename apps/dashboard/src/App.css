@@ -1,0 +1,257 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --font-sans: "Inter", sans-serif;
+  --font-mono: var(--font-geist-mono);
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive: var(--destructive);
+
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* =========================================================
+   LIGHT THEME
+   ========================================================= */
+
+:root {
+  --radius: 0.75rem;
+
+  /* Base & Canvas */
+  --background: #f4f5f7;
+  --foreground: #121b2a;
+
+  /* Cards & Surfaces */
+  --card: #ffffff;
+  --card-foreground: #121b2a;
+
+  /* Popovers */
+  --popover: #ffffff;
+  --popover-foreground: #121b2a;
+
+  /* Primary - Neon Mint */
+  --primary: #3dff8b;
+  --primary-foreground: #071b13;
+
+  /* Secondary */
+  --secondary: #e9edf1;
+  --secondary-foreground: #263449;
+
+  /* Muted */
+  --muted: #edf0f3;
+  --muted-foreground: #647084;
+
+  /* Accent */
+  --accent: #d9ffe8;
+  --accent-foreground: #08783d;
+
+  /* Destructive */
+  --destructive: #e5484d;
+  --destructive-foreground: #ffffff;
+
+  /* Borders & Inputs */
+  --border: #dfe3e8;
+  --input: #dfe3e8;
+
+  /* Focus Ring */
+  --ring: #20d96f;
+
+  /* Charts */
+  --chart-1: #20d96f;
+  --chart-2: #14b8a6;
+  --chart-3: #3b82f6;
+  --chart-4: #f5b942;
+  --chart-5: #f07857;
+
+  /* Sidebar */
+  --sidebar: #ffffff;
+  --sidebar-foreground: #121b2a;
+
+  --sidebar-primary: #3dff8b;
+  --sidebar-primary-foreground: #071b13;
+
+  --sidebar-accent: #d9ffe8;
+  --sidebar-accent-foreground: #08783d;
+
+  --sidebar-border: #dfe3e8;
+  --sidebar-ring: #20d96f;
+}
+
+/* =========================================================
+   DARK THEME - MIDNIGHT NAVY
+   ========================================================= */
+
+.dark {
+  /* Base & Canvas */
+  --background: #0b1220;
+  --foreground: #f8fafc;
+
+  /* Cards & Surfaces */
+  --card: #121b2a;
+  --card-foreground: #f8fafc;
+
+  /* Popovers */
+  --popover: #182335;
+  --popover-foreground: #f8fafc;
+
+  /* Primary - Neon Mint */
+  --primary: #3dff8b;
+  --primary-foreground: #071b13;
+
+  /* Secondary */
+  --secondary: #1e293b;
+  --secondary-foreground: #e2e8f0;
+
+  /* Muted */
+  --muted: #1e293b;
+  --muted-foreground: #9aa3b2;
+
+  /* Accent */
+  --accent: #193d30;
+  --accent-foreground: #65ffa5;
+
+  /* Destructive */
+  --destructive: #f05252;
+  --destructive-foreground: #ffffff;
+
+  /* Borders & Inputs */
+  --border: #263449;
+  --input: #263449;
+
+  /* Focus Ring */
+  --ring: #3dff8b;
+
+  /* Charts */
+  --chart-1: #3dff8b;
+  --chart-2: #2dd4bf;
+  --chart-3: #60a5fa;
+  --chart-4: #fbbf24;
+  --chart-5: #fb876b;
+
+  /* Sidebar */
+  --sidebar: #0f1929;
+  --sidebar-foreground: #f1f5f9;
+
+  --sidebar-primary: #3dff8b;
+  --sidebar-primary-foreground: #071b13;
+
+  --sidebar-accent: #193d30;
+  --sidebar-accent-foreground: #65ffa5;
+
+  --sidebar-border: #263449;
+  --sidebar-ring: #3dff8b;
+}
+
+/* =========================================================
+   SCROLLBAR
+   ========================================================= */
+
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #9aa3b2 transparent;
+}
+
+/* Chrome, Edge, Safari */
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #9aa3b2;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #20d96f;
+  background-clip: content-box;
+}
+
+/* Dark mode */
+.dark * {
+  scrollbar-color: #35445a transparent;
+}
+
+.dark *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.dark *::-webkit-scrollbar-thumb {
+  background: #35445a;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.dark *::-webkit-scrollbar-thumb:hover {
+  background: #3dff8b;
+  background-clip: content-box;
+}
+
+/* =========================================================
+   BASE
+   ========================================================= */
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    font-family: var(--font-sans);
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
