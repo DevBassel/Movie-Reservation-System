@@ -3,13 +3,14 @@ import { useCreate, useList, useUpdate } from "@refinedev/core";
 import { Plus } from "lucide-react";
 import type { Category } from "@/api/admin";
 import { DeleteButton } from "@/components/refine-ui/buttons/delete";
+import { ListSkeleton } from "@/components/refine-ui/views/list-skeleton";
 import { ListView } from "@/components/refine-ui/views/list-view";
 import { QueryErrorState } from "@/components/refine-ui/views/query-state";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableActions, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export function Categories() {
   const { query, result } = useList<Category>({
@@ -25,10 +26,12 @@ export function Categories() {
         <h1 className="text-2xl font-semibold tracking-tight">Categories</h1>
         <Button onClick={() => setEditing("new")}><Plus /> Add category</Button>
       </div>
-      {query.isLoading ? <p role="status">Loading categories…</p> : query.isError ? (
+      {query.isLoading ? (
+        <ListSkeleton label="Loading categories…" columns={["text", "text", "actions"]} />
+      ) : query.isError ? (
         <QueryErrorState description={query.error.message} onRetry={() => void query.refetch()} />
       ) : !result.data.length ? <p>No categories yet. Add one to start creating movies.</p> : (
-        <Table>
+        <Table mobileCards>
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
@@ -40,13 +43,11 @@ export function Categories() {
             {result.data.map((category) => (
               <TableRow key={category.id}>
                 <TableCell className="font-medium">{category.name}</TableCell>
-                <TableCell>{category.slug}</TableCell>
-                <TableCell>
-                  <div className="flex justify-end gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setEditing(category)}>Edit</Button>
-                    <DeleteButton size="sm" resource="categories" recordItemId={category.id} />
-                  </div>
-                </TableCell>
+                <TableCell mobileLabel="Slug">{category.slug}</TableCell>
+                <TableActions>
+                  <Button size="sm" variant="outline" onClick={() => setEditing(category)}>Edit</Button>
+                  <DeleteButton size="sm" resource="categories" recordItemId={category.id} />
+                </TableActions>
               </TableRow>
             ))}
           </TableBody>

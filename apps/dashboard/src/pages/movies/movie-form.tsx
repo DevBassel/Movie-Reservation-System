@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
 function localTime(iso: string) {
@@ -55,11 +56,16 @@ export function MovieForm({ movie, categories, close }: MovieFormProps) {
           </div>
           <div className="grid gap-2">
             <Label htmlFor="categoryId">Category</Label>
-            <select className="h-9 rounded-md border bg-background px-3 text-sm" id="categoryId" name="categoryId"
-              required defaultValue={movie?.category?.id ?? ""}>
-              <option value="" disabled>Select a category</option>
-              {categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-            </select>
+            <Select name="categoryId" required defaultValue={movie?.category?.id.toString()}>
+              <SelectTrigger id="categoryId" className="w-full">
+                <SelectValue placeholder="Select a category" />
+              </SelectTrigger>
+              <SelectContent>
+                {categories.map(({ id, name }) => (
+                  <SelectItem key={id} value={String(id)}>{name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="grid gap-2">
             <Label htmlFor="showtime">Showtime</Label>

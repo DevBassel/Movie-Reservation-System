@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   forwardRef,
@@ -88,11 +89,15 @@ export class PaymentService {
 
     const intent = await this.paymentGateway.retrievePaymentIntent(paymentId);
 
-    if (intent.status === 'succeeded')
-      return this.paymentGateway.refundPayment(
+    if (intent.status === 'succeeded') {
+      const refund = await this.paymentGateway.refundPayment(
         paymentId,
         `refund-${paymentId}`,
       );
+      if (refund.status !== 'succeeded' && refund.status !== 'pending')
+        throw new BadGatewayException('payment refund was not accepted');
+      return refund;
+    }
 
     if (intent.status === 'canceled') return null;
 

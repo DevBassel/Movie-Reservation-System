@@ -4,6 +4,7 @@ import { QueryErrorState } from "@/components/refine-ui/views/query-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 
 function rowName(row: number) {
   let name = "";
@@ -11,6 +12,28 @@ function rowName(row: number) {
     name = String.fromCharCode(65 + (n - 1) % 26) + name;
   }
   return name;
+}
+
+function SeatGridSkeleton({ movie }: { movie: Movie }) {
+  return (
+    <div role="status" className="grid min-w-0 gap-4">
+      <span className="sr-only">Loading seats…</span>
+      <div className="flex flex-wrap gap-2">
+        <Skeleton className="h-5 w-24 rounded-full" />
+        <Skeleton className="h-5 w-20 rounded-full" />
+        <Skeleton className="h-5 w-24 rounded-full" />
+      </div>
+      <div className="min-w-0 overflow-hidden">
+        {Array.from({ length: Math.min(movie.rows, 10) }, (_, row) => (
+          <div key={row} className="flex gap-2 py-1">
+            {Array.from({ length: Math.min(movie.seatsPerRow, 13) }, (_, seat) => (
+              <Skeleton key={seat} className="h-5 w-12 shrink-0 rounded-full" />
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function SeatGrid({ map }: { map: SeatMap }) {
@@ -62,7 +85,7 @@ export function Seats({ movie, close }: { movie: Movie; close: () => void }) {
         </DialogHeader>
         {query.isError ? (
           <QueryErrorState description={query.error.message} onRetry={() => void query.refetch()} />
-        ) : result ? <SeatGrid map={result} /> : <p role="status">Loading seats…</p>}
+        ) : result ? <SeatGrid map={result} /> : <SeatGridSkeleton movie={movie} />}
         <DialogFooter>
           <Button variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Refresh seats</Button>
         </DialogFooter>

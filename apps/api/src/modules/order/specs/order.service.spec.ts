@@ -103,7 +103,7 @@ describe('OrderService', () => {
       transaction: jest.fn(async (cb) => cb(manager)),
     };
     paymentService = { cancelPayment: jest.fn().mockResolvedValue(undefined) };
-    reservatService = { remove: jest.fn() };
+    reservatService = { remove: jest.fn(), removeInTransaction: jest.fn() };
     emailsService = { sendEmail: jest.fn() };
     mediaService = {
       withPublicPoster: jest.fn((entity) => entity),
@@ -396,6 +396,89 @@ describe('OrderService', () => {
       await expect(service.markCanceled(ORDER.id)).rejects.toBeInstanceOf(
         ConflictException,
       );
+    });
+  });
+
+  describe('cancelForAdmin', () => {
+    const paid = {
+      ...ORDER,
+      status: OrderStatus.SUCCESSED,
+      paymentId: 'pi_paid',
+      reservatId: 4,
+    };
+
+    it.each([OrderStatus.PENDING, OrderStatus.FAILED])(
+      'keeps the canceled %s order in history without a payment',
+      async (status) => {
+        orderRepo.findOne.mockResolvedValue({ ...ORDER, status });
+
+        await service.cancelForAdmin(ORDER.id);
+
+        expect(orderRepo.update).toHaveBeenCalledWith(ORDER.id, {
+          status: OrderStatus.CANCELED,
+          reservatId: null,
+        });
+        expect(orderRepo.delete).not.toHaveBeenCalled();
+        expect(paymentService.cancelPayment).not.toHaveBeenCalled();
+        expect(reservatService.removeInTransaction).not.toHaveBeenCalled();
+      },
+    );
+
+    it('releases a reservation created while canceling payment', async () => {
+      orderRepo.findOne
+        .mockResolvedValueOnce({ ...ORDER, paymentId: paid.paymentId })
+        .mockResolvedValueOnce(paid);
+
+      await service.cancelForAdmin(ORDER.id);
+
+      expect(paymentService.cancelPayment).toHaveBeenCalledWith(paid.paymentId);
+      expect(reservatService.removeInTransaction).toHaveBeenCalledWith(
+        manager,
+        paid.reservatId,
+        USER.id,
+      );
+      expect(orderRepo.update).toHaveBeenCalledWith(ORDER.id, {
+        status: OrderStatus.CANCELED,
+        reservatId: null,
+      });
+    });
+
+    it('keeps the reservation and order intact if the refund fails', async () => {
+      orderRepo.findOne.mockResolvedValue(paid);
+      paymentService.cancelPayment.mockRejectedValue(
+        new Error('refund failed'),
+      );
+
+      await expect(service.cancelForAdmin(ORDER.id)).rejects.toThrow(
+        'refund failed',
+      );
+      expect(reservatService.removeInTransaction).not.toHaveBeenCalled();
+      expect(orderRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('requires a retry if a new payment was attached', async () => {
+      orderRepo.findOne
+        .mockResolvedValueOnce(ORDER)
+        .mockResolvedValueOnce(paid);
+      await expect(service.cancelForAdmin(ORDER.id)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(reservatService.removeInTransaction).not.toHaveBeenCalled();
+      expect(orderRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('does not repeat a refund or seat release on retry', async () => {
+      orderRepo.findOne.mockResolvedValue({
+        ...paid,
+        status: OrderStatus.CANCELED,
+        reservatId: null,
+      });
+      await expect(service.cancelForAdmin(ORDER.id)).resolves.toEqual({
+        id: ORDER.id,
+        status: OrderStatus.CANCELED,
+      });
+      expect(paymentService.cancelPayment).not.toHaveBeenCalled();
+      expect(reservatService.removeInTransaction).not.toHaveBeenCalled();
     });
   });
 

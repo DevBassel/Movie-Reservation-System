@@ -209,6 +209,42 @@ describe('ReservatService', () => {
     });
   });
 
+  it('paginates all customers’ reservations in stable newest-first order', async () => {
+    const qb = {
+      leftJoin: jest.fn().mockReturnThis(),
+      select: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
+      getManyAndCount: jest.fn().mockResolvedValue([[RESERVAT], 21]),
+    };
+    reservatRepo.createQueryBuilder.mockReturnValue(qb);
+
+    const result = await service.findAllForAdmin(2, 30);
+
+    expect(qb.skip).toHaveBeenCalledWith(20);
+    expect(qb.take).toHaveBeenCalledWith(20);
+    expect(qb.orderBy).toHaveBeenCalledWith({
+      'reservat.createdAt': 'DESC',
+      'reservat.id': 'DESC',
+    });
+    expect(qb.select.mock.calls[0][0]).toEqual(
+      expect.arrayContaining([
+        'customer.email',
+        'movie.showtime',
+        'reservat.seatLabels',
+      ]),
+    );
+    expect(qb.select.mock.calls[0][0]).not.toContain('customer.password');
+    expect(result).toEqual({
+      data: [RESERVAT],
+      total: 21,
+      pages: 2,
+      page: 2,
+      limit: 20,
+    });
+  });
+
   describe('remove', () => {
     it('locks movie row, decrements reservs by reservation seats, and deletes reservation', async () => {
       reservatRepo.findOne.mockResolvedValue(RESERVAT);

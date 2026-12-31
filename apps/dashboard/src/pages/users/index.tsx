@@ -3,12 +3,14 @@ import { useGetIdentity, useList, useOne, useUpdate } from "@refinedev/core";
 import type { Profile } from "@/api/auth.api";
 import { DeleteButton } from "@/components/refine-ui/buttons/delete";
 import { DetailRow } from "@/components/refine-ui/views/detail-row";
+import { ListSkeleton } from "@/components/refine-ui/views/list-skeleton";
 import { ListView } from "@/components/refine-ui/views/list-view";
 import { QueryErrorState } from "@/components/refine-ui/views/query-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableActions, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export function Users() {
   const { data: identity } = useGetIdentity<Profile>();
@@ -22,10 +24,12 @@ export function Users() {
   return (
     <ListView>
       <h1 className="text-2xl font-semibold tracking-tight">Users</h1>
-      {query.isLoading ? <p role="status">Loading users…</p> : query.isError ? (
+      {query.isLoading ? (
+        <ListSkeleton label="Loading users…" columns={["text", "text", "badge", "actions"]} />
+      ) : query.isError ? (
         <QueryErrorState description={query.error.message} onRetry={() => void query.refetch()} />
       ) : !result.data.length ? <p>No users found.</p> : (
-        <Table>
+        <Table mobileCards>
           <TableHeader>
             <TableRow>
               <TableHead>Name</TableHead>
@@ -38,16 +42,16 @@ export function Users() {
             {result.data.map((user) => (
               <TableRow key={user.id}>
                 <TableCell className="font-medium">{user.name}{identity?.id === user.id && " (you)"}</TableCell>
-                <TableCell>{user.email}</TableCell>
-                <TableCell><Badge variant={user.role === "admin" ? "default" : "secondary"}>{user.role}</Badge></TableCell>
-                <TableCell>
-                  <div className="flex justify-end gap-2">
-                    <Button size="sm" variant="outline" onClick={() => setSelected(user.id)}>Profile</Button>
-                    {identity && identity.id !== user.id && (
-                      <DeleteButton size="sm" resource="users" recordItemId={user.id} />
-                    )}
-                  </div>
+                <TableCell mobileLabel="Email">{user.email}</TableCell>
+                <TableCell mobileLabel="Role">
+                  <Badge variant={user.role === "admin" ? "default" : "secondary"}>{user.role}</Badge>
                 </TableCell>
+                <TableActions>
+                  <Button size="sm" variant="outline" onClick={() => setSelected(user.id)}>Profile</Button>
+                  {identity && identity.id !== user.id && (
+                    <DeleteButton size="sm" resource="users" recordItemId={user.id} />
+                  )}
+                </TableActions>
               </TableRow>
             ))}
           </TableBody>
@@ -76,7 +80,17 @@ function UserProfile({ id, canChangeRole, close }: { id: number; canChangeRole: 
         </DialogHeader>
         {query.isError ? (
           <QueryErrorState description={query.error.message} onRetry={() => void query.refetch()} />
-        ) : !user ? <p role="status">Loading profile…</p> : (
+        ) : !user ? (
+          <div role="status">
+            <span className="sr-only">Loading profile…</span>
+            {["w-1/2", "w-3/4", "w-16"].map((width) => (
+              <div key={width} className="grid gap-1 py-2">
+                <Skeleton className="h-4 w-12" />
+                <Skeleton className={`h-5 ${width}`} />
+              </div>
+            ))}
+          </div>
+        ) : (
           <>
             <div>
               <DetailRow label="Name" value={user.name} />

@@ -9,11 +9,13 @@ Seat-level reservations: creates reservations after successful payment, lists/re
 | Method | Path | Access | Handler |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/reservat` | Authenticated | `ReservatController.findAll` |
+| `GET` | `/api/v1/reservat/admin` | Admin only | `ReservatController.findAllForAdmin` |
 | `GET` | `/api/v1/reservat/:id` | Authenticated | `ReservatController.findOne` |
 
 Internal service methods used by other modules:
 - `ReservatService.create` called by `PaymentService.successPaymentHandel`.
 - `ReservatService.remove` called by `OrderService.remove` and payment rollback.
+- `OrderService.cancelForAdmin` calls `ReservatService.removeInTransaction` with the order owner's ID so the reservation, seat counter and order status change in one transaction.
 - `ReservatService.findAllOfUssers` called by `SchedulingService`.
 
 ## Create Reservation Flow
@@ -49,7 +51,10 @@ flowchart TD
     C --> D["pagination(): page >= 1, limit clamped 10..20"]
     D --> E["Map public poster URLs"]
     E --> F["Return { data, total, pages, page, limit }"]
-    F["GET /reservat/:id"] --> G["Query Reservat id AND userId = current user"]
+    A1["GET /reservat/admin?page&limit"] --> B1["Require admin role"]
+    B1 --> C1["List all reservations by createdAt DESC, id DESC with customer and movie details"]
+    C1 --> D1["Paginate with the same page and limit bounds"] --> F
+    A2["GET /reservat/:id"] --> G["Query Reservat id AND userId = current user"]
     G --> H["Join movie + poster, explicit selects"]
     H --> I{"Found?"}
     I -- "No" --> J["404 Not Found: reservat not found"]
@@ -90,5 +95,5 @@ flowchart TD
 - Create and remove both use transactions with pessimistic write locks to serialize seat allocation against order creation and other reservations.
 - Seat labels are validated with `SEAT_LABEL_PATTERN` DTO validation and against the movie's current layout.
 - `movie.reservs` is incremented by `seatLabels.length` on create and decremented by the same reservation's `seats` on removal, floored at zero.
-- User-facing reads are scoped by current user id; there is no admin reservation list endpoint.
+- User-facing reads are scoped by current user id. The admin list includes customer name and email, movie title and showtime, and seat counts and labels. Missing customers or movies leave their IDs available on the reservation.
 - Existing spelling is part of the API: `Reservat`, `findAllOfUssers`, `reservs`.

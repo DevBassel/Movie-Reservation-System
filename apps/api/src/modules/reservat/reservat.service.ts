@@ -7,7 +7,7 @@ import {
 import { CreateReservatDto } from './dto/create-reservat.dto';
 import { Reservat } from './entities/reservat.entity';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { type EntityManager, Repository } from 'typeorm';
 import { Movie } from '../movies/entities/movie.entity';
 import type { JwtPayload } from '../auth/dto/jwt-payload.dto';
 import { MediaService } from '../media/media.service';
@@ -117,6 +117,30 @@ export class ReservatService {
     };
   }
 
+  findAllForAdmin(page: number, limit: number) {
+    const query = this.reservatRepo
+      .createQueryBuilder('reservat')
+      .leftJoin('reservat.user', 'customer')
+      .leftJoin('reservat.movie', 'movie')
+      .select([
+        'reservat.id',
+        'reservat.createdAt',
+        'reservat.userId',
+        'reservat.movieId',
+        'reservat.seats',
+        'reservat.seatLabels',
+        'customer.id',
+        'customer.name',
+        'customer.email',
+        'movie.id',
+        'movie.title',
+        'movie.showtime',
+      ])
+      .orderBy({ 'reservat.createdAt': 'DESC', 'reservat.id': 'DESC' });
+
+    return pagination(query, page, limit);
+  }
+
   async findAllOfUssers(showtime: Date, currentDate: Date) {
     const Q = this.reservatRepo
       .createQueryBuilder('reservat')
@@ -183,28 +207,36 @@ export class ReservatService {
   }
 
   remove(id: number, userId: number) {
-    return this.reservatRepo.manager.transaction(async (manager) => {
-      const reservatRepo = manager.getRepository(Reservat);
-      const movieRepo = manager.getRepository(Movie);
+    return this.reservatRepo.manager.transaction((manager) =>
+      this.removeInTransaction(manager, id, userId),
+    );
+  }
 
-      const reservat = await reservatRepo.findOne({
-        where: { id, userId },
-        lock: { mode: 'pessimistic_write' },
-      });
+  async removeInTransaction(
+    manager: EntityManager,
+    id: number,
+    userId: number,
+  ) {
+    const reservatRepo = manager.getRepository(Reservat);
+    const movieRepo = manager.getRepository(Movie);
 
-      if (!reservat) throw new NotFoundException('reservat not found');
-
-      const movie = await movieRepo.findOne({
-        where: { id: reservat.movieId },
-        lock: { mode: 'pessimistic_write' },
-      });
-
-      if (movie) {
-        movie.reservs = Math.max(0, movie.reservs - reservat.seats);
-        await movieRepo.save(movie);
-      }
-
-      return reservatRepo.delete({ userId, id });
+    const reservat = await reservatRepo.findOne({
+      where: { id, userId },
+      lock: { mode: 'pessimistic_write' },
     });
+
+    if (!reservat) throw new NotFoundException('reservat not found');
+
+    const movie = await movieRepo.findOne({
+      where: { id: reservat.movieId },
+      lock: { mode: 'pessimistic_write' },
+    });
+
+    if (movie) {
+      movie.reservs = Math.max(0, movie.reservs - reservat.seats);
+      await movieRepo.save(movie);
+    }
+
+    return reservatRepo.delete({ userId, id });
   }
 }

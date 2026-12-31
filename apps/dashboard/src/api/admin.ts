@@ -26,6 +26,27 @@ export type SeatMap = {
   pendingSeats: string[];
 };
 
+type BookingFields = {
+  id: number;
+  createdAt: string;
+  userId: number;
+  user: Pick<Profile, "id" | "name" | "email"> | null;
+  movieId: number;
+  movie: Pick<Movie, "id" | "title" | "showtime"> | null;
+  seats: number;
+  seatLabels: string[];
+};
+
+export type Reservation = BookingFields;
+
+export type Order = BookingFields & {
+  total: number;
+  status: "pending" | "successed" | "failed" | "canceled";
+  expiresAt: string | null;
+  paymentId: string | null;
+  reservatId: number | null;
+};
+
 export function movieFields(form: FormData) {
   return {
     title: String(form.get("title")).trim(),

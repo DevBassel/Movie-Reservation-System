@@ -2,6 +2,12 @@ import type { BaseRecord, DataProvider, DeleteOneParams, GetListParams, GetListR
 import { setUserRole, type SeatMap } from "@/api/admin";
 import { apiClient, apiUrl } from "@/api/client";
 
+const paginatedLists: Record<string, { path: string; fields: string[] } | undefined> = {
+  movies: { path: "/movies", fields: ["name", "category", "betweenTime", "showTime"] },
+  orders: { path: "/order/admin", fields: ["status"] },
+  reservations: { path: "/reservat/admin", fields: [] },
+};
+
 function endpoint(resource: string) {
   if (resource === "movies") return "/movies";
   if (resource === "categories") return "/category";
@@ -13,16 +19,17 @@ export const dataProvider: DataProvider = {
   getApiUrl: () => apiUrl,
 
   async getList<T extends BaseRecord>({ resource, pagination, filters, meta }: GetListParams) {
-    const path = endpoint(resource);
+    const list = paginatedLists[resource];
     const signal = meta?.signal;
-    if (resource !== "movies") {
-      const { data } = await apiClient.get<T[]>(path, { signal });
+    if (!list) {
+      const { data } = await apiClient.get<T[]>(endpoint(resource), { signal });
       return { data, total: data.length };
     }
 
+    const { path, fields } = list;
     const params: Record<string, string> = {};
     for (const filter of filters ?? []) {
-      if ("field" in filter && ["name", "category", "betweenTime", "showTime"].includes(filter.field)
+      if ("field" in filter && fields.includes(filter.field)
           && typeof filter.value === "string" && filter.value.trim()) {
         params[filter.field] = filter.value.trim();
       }
@@ -56,6 +63,10 @@ export const dataProvider: DataProvider = {
   },
   async update({ resource, id, variables, meta }) {
     if (resource === "users") return { data: await setUserRole(id, variables) };
+    if (resource === "orders" && meta?.cancel) {
+      const { data } = await apiClient.patch(`/order/admin/${id}/cancel`);
+      return { data };
+    }
     const suffix = resource === "movies" && meta?.poster ? "/poster" : "";
     const { data } = await apiClient.patch(`${endpoint(resource)}/${id}${suffix}`, variables);
     return { data };

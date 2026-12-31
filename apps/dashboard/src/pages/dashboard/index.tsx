@@ -1,5 +1,5 @@
 import { useList } from "@refinedev/core";
-import { Film, RefreshCw, Tags, Users } from "lucide-react";
+import { Film, ReceiptText, RefreshCw, Tags, Ticket, Users } from "lucide-react";
 import { Link } from "react-router";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { Button } from "@/components/ui/button";
@@ -13,10 +13,14 @@ export function Dashboard() {
     ...options,
   });
   const users = useList({ resource: "users", pagination: { mode: "off" }, ...options });
+  const orders = useList({ resource: "orders", ...options });
+  const reservations = useList({ resource: "reservations", ...options });
   const stats = [
     { title: "Movies", path: "/movies", icon: Film, ...movies },
     { title: "Categories", path: "/categories", icon: Tags, ...categories },
     { title: "Users", path: "/users", icon: Users, ...users },
+    { title: "Orders", path: "/orders", icon: ReceiptText, ...orders },
+    { title: "Reservations", path: "/reservations", icon: Ticket, ...reservations },
   ];
   const refreshing = stats.some(({ query }) => query.isFetching);
 
@@ -33,7 +37,7 @@ export function Dashboard() {
           Refresh
         </Button>
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {stats.map(({ title, path, icon, query, result }) => (
           <Link key={title} to={path}>
             <StatCard

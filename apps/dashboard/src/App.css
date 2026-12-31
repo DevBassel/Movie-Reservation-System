@@ -255,3 +255,10 @@
     @apply bg-background text-foreground antialiased;
   }
 }
+
+@layer components {
+  [data-slot="dialog-content"] {
+    background-color: color-mix(in srgb, var(--background) 75%, transparent);
+    backdrop-filter: blur(20px);
+  }
+}

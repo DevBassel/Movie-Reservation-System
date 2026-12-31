@@ -306,6 +306,36 @@ export class OrderService {
     }));
   }
 
+  findAllForAdmin(page: number, limit: number, status?: OrderStatus) {
+    const query = this.orderRepo
+      .createQueryBuilder('ord')
+      .leftJoin('ord.user', 'customer')
+      .leftJoin('ord.movie', 'movie')
+      .select([
+        'ord.id',
+        'ord.userId',
+        'ord.movieId',
+        'ord.seats',
+        'ord.seatLabels',
+        'ord.total',
+        'ord.status',
+        'ord.createdAt',
+        'ord.expiresAt',
+        'ord.paymentId',
+        'ord.reservatId',
+        'customer.id',
+        'customer.name',
+        'customer.email',
+        'movie.id',
+        'movie.title',
+        'movie.showtime',
+      ])
+      .orderBy({ 'ord.createdAt': 'DESC', 'ord.id': 'DESC' });
+
+    if (status) query.where('ord.status = :status', { status });
+    return pagination(query, page, limit);
+  }
+
   async findOne(id: number, userId: number) {
     if (!userId) throw new NotFoundException('order not found');
 
@@ -399,6 +429,46 @@ export class OrderService {
         `cannot change order status from ${order.status} to ${OrderStatus.CANCELED}`,
       );
     }
+  }
+
+  async cancelForAdmin(id: number) {
+    const order = await this.orderRepo.findOne({
+      where: { id },
+      select: ['id', 'status', 'paymentId'],
+    });
+    if (!order) throw new NotFoundException('order not found');
+    const canceled = { id, status: OrderStatus.CANCELED };
+    if (order.status === OrderStatus.CANCELED) return canceled;
+
+    // Keep gateway calls outside database locks. Refund retries use the payment ID.
+    if (order.paymentId)
+      await this.paymentService.cancelPayment(order.paymentId);
+
+    return this.orderRepo.manager.transaction(async (manager) => {
+      const orders = manager.getRepository(Order);
+      // A webhook may have fulfilled or canceled the order during the gateway call.
+      const current = await orders.findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!current) throw new NotFoundException('order not found');
+      if (current.status === OrderStatus.CANCELED) return canceled;
+      if (current.paymentId !== order.paymentId)
+        throw new ConflictException('payment changed; retry cancellation');
+
+      if (current.reservatId) {
+        await this.reservateService.removeInTransaction(
+          manager,
+          current.reservatId,
+          current.userId,
+        );
+      }
+      await orders.update(id, {
+        status: OrderStatus.CANCELED,
+        reservatId: null,
+      });
+      return canceled;
+    });
   }
 
   async remove(id: number, user: JwtPayload) {

@@ -10,6 +10,8 @@ Reservation order lifecycle with a 10-minute payment window, seat locking, overd
 | --- | --- | --- | --- |
 | `POST` | `/api/v1/order` | Authenticated | `OrderController.create` |
 | `GET` | `/api/v1/order` | Authenticated, user-scoped | `OrderController.findAll` |
+| `GET` | `/api/v1/order/admin` | Admin, all customers | `OrderController.findAllForAdmin` |
+| `PATCH` | `/api/v1/order/admin/:id/cancel` | Admin, all customers | `OrderController.cancelForAdmin` |
 | `GET` | `/api/v1/order/:id` | Authenticated, user-scoped | `OrderController.findOne` |
 | `DELETE` | `/api/v1/order/:id` | Authenticated, user-scoped | `OrderController.remove` |
 
@@ -73,15 +75,41 @@ stateDiagram-v2
     pending --> canceled: payment_intent.canceled / expiry / stale cleanup
     failed --> successed: retry payment succeeds
     failed --> canceled: expiry / canceled intent
-    pending --> canceled: user DELETE /order/:id
+    pending --> canceled: admin cancellation
+    failed --> canceled: admin cancellation
+    successed --> canceled: admin cancellation releases reservation and requests refund
     successed --> [*]: DELETE order removes reservation and refunds
     canceled --> [*]
 ```
 
-## Read / Delete Flows
+## Admin Cancellation
+
+`PATCH /order/admin/:id/cancel` takes no body. It retains the order and payment reference. Repeating a completed cancellation returns the same `{ id, status: 'canceled' }` without another payment or seat operation.
 
 ```mermaid
 flowchart TD
+    A["Load order by ID or return 404"] --> B{"Already canceled?"}
+    B -- "Yes" --> C["Return canceled order ID and status"]
+    B -- "No" --> D["Cancel or refund linked payment outside DB locks; stop on error"]
+    D --> E["Begin transaction and reload order FOR UPDATE"]
+    E --> F{"Canceled concurrently?"}
+    F -- "Yes" --> C
+    F -- "No" --> G{"Payment ID changed?"}
+    G -- "Yes" --> H["409: retry cancellation"]
+    G -- "No" --> I["Release linked reservation for order owner, clear reservatId and mark canceled"]
+    I --> J["Commit"] --> C
+```
+
+## Read / Delete Flows
+
+`GET /order/admin` returns `{ data, total, pages, page, limit }` newest first, with customer name/email, movie title/showtime, seats, totals, and payment and reservation references. Optional `status` filters before pagination (`pending`, `successed`, `failed`, `canceled`). Orders retain their user and movie IDs if a related record is missing.
+
+```mermaid
+flowchart TD
+    AA["GET /order/admin?page&limit&status"] --> AB{"Admin?"}
+    AB -- "No" --> AC["403 Forbidden"]
+    AB -- "Yes" --> AD["Filter by status if supplied, left join customer and movie, paginate"]
+
     A["GET /order?page&limit"] --> B["Query user's orders ORDER BY createdAt DESC"]
     B --> C["Join movie + poster, explicit selects"]
     C --> D["pagination(): page >= 1, limit clamped 10..20"]

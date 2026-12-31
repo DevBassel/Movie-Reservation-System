@@ -44,6 +44,9 @@ flowchart TD
     B -- "Yes" --> D["retrievePaymentIntent(paymentId)"]
     D --> E{"Intent status"}
     E -- "succeeded" --> F["refundPayment(paymentId, idempotencyKey refund-paymentId)"]
+    F --> I{"Refund succeeded or pending?"}
+    I -- "Yes" --> J["Return accepted refund"]
+    I -- "No" --> K["502: payment refund was not accepted"]
     E -- "canceled" --> G["Return null (already canceled)"]
     E -- "other" --> H["cancelPaymentIntent(paymentId)"]
 ```

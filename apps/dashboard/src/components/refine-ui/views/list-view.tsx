@@ -5,6 +5,7 @@ import type { PropsWithChildren } from "react";
 import { useResourceParams, useUserFriendlyName } from "@refinedev/core";
 import { Breadcrumb } from "@/components/refine-ui/layout/breadcrumb";
 import { Separator } from "@/components/ui/separator";
+import { Button } from "@/components/ui/button";
 import { CreateButton } from "@/components/refine-ui/buttons/create";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,28 @@ type ListViewProps = PropsWithChildren<{
 export function ListView({ children, className }: ListViewProps) {
   return (
     <div className={cn("flex flex-col", "gap-4", className)}>{children}</div>
+  );
+}
+
+type ListPaginationProps = {
+  page: number;
+  pageSize: number;
+  setPage: (page: number) => void;
+  total?: number;
+  isFetching: boolean;
+};
+
+export function ListPagination({ page, pageSize, setPage, total, isFetching }: ListPaginationProps) {
+  const pages = Math.max(1, Math.ceil((total ?? 0) / pageSize));
+  if (page === 1 && pages === 1) return null;
+
+  return (
+    <div className="flex items-center justify-end gap-3">
+      <Button size="sm" variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</Button>
+      <span className="text-sm">Page {page}{page <= pages && ` of ${pages}`}</span>
+      <Button size="sm" variant="outline" disabled={page >= pages || isFetching}
+        onClick={() => setPage(page + 1)}>Next</Button>
+    </div>
   );
 }
 

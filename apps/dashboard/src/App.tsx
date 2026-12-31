@@ -10,11 +10,14 @@ import { Layout } from "@/components/refine-ui/layout/layout";
 import { Toaster } from "@/components/refine-ui/notification/toaster";
 import { useNotificationProvider } from "@/components/refine-ui/notification/use-notification-provider";
 import { ThemeProvider } from "@/components/refine-ui/theme/theme-provider";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Resources } from "@/lib/Resources";
 import { Categories } from "@/pages/categories";
 import { Dashboard } from "@/pages/dashboard";
 import { Login } from "@/pages/login";
 import { Movies } from "@/pages/movies";
+import { Orders } from "@/pages/orders";
+import { Reservations } from "@/pages/reservations";
 import { Users } from "@/pages/users";
 import { accessDenied, authProvider } from "@/providers/auth";
 import { dataProvider } from "@/providers/data";
@@ -23,8 +26,11 @@ import "./App.css";
 const retryQuery = (failures: number, error: unknown) => !accessDenied(error) && failures < 3;
 
 const checking = (
-  <div role="status" className="grid min-h-svh place-items-center text-sm text-muted-foreground">
-    Checking your session…
+  <div role="status" className="grid min-h-svh place-content-center justify-items-center gap-3">
+    <span className="sr-only">Checking your session…</span>
+    <Skeleton className="size-12 rounded-lg" />
+    <Skeleton className="h-5 w-40" />
+    <Skeleton className="h-4 w-28" />
   </div>
 );
 
@@ -75,6 +81,8 @@ export default function App() {
                   <Route path="movies" element={<Movies />} />
                   <Route path="categories" element={<Categories />} />
                   <Route path="users" element={<Users />} />
+                  <Route path="orders" element={<Orders />} />
+                  <Route path="reservations" element={<Reservations />} />
                   <Route path="*" element={<ErrorComponent />} />
                 </Route>
               </Routes>

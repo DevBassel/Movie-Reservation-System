@@ -1,4 +1,8 @@
-import { BadRequestException, GoneException } from '@nestjs/common';
+import {
+  BadGatewayException,
+  BadRequestException,
+  GoneException,
+} from '@nestjs/common';
 import { TestingModule } from '@nestjs/testing';
 import { PaymentService } from '../payment.service';
 import { RootTestingModule } from 'test/utils/root-test.module.spec';
@@ -82,7 +86,12 @@ describe('PaymentService', () => {
     });
     const createReservat = jest
       .spyOn(reservatService, 'create')
-      .mockResolvedValue({ id: 9, movieId: 2, seats: 1, seatLabels: ['A1'] } as any);
+      .mockResolvedValue({
+        id: 9,
+        movieId: 2,
+        seats: 1,
+        seatLabels: ['A1'],
+      } as any);
     const markSucceeded = jest
       .spyOn(orderService, 'markSucceeded')
       .mockResolvedValue();
@@ -94,15 +103,30 @@ describe('PaymentService', () => {
     expect(markSucceeded).toHaveBeenCalledWith(1, 9);
   });
 
-  it('cancel payment and refund should be defiend', async () => {
-    const result = {
-      status: 'success',
-      paymentId: 'pi_lscnruncnc',
-      amount: 1000,
-    };
-    jest.spyOn(service, 'cancelPayment').mockResolvedValue(result);
-    expect(await service.cancelPayment('pi_jsnsn')).toBe(result);
-  });
+  it.each(['succeeded', 'pending', 'failed', 'canceled'])(
+    'checks the %s refund result before completing cancellation',
+    async (status) => {
+      const paymentId = 'pi_paid';
+      jest.spyOn(paymentGateway, 'retrievePaymentIntent').mockResolvedValue({
+        id: paymentId,
+        amount: 1000,
+        currency: 'usd',
+        client_secret: null,
+        status: 'succeeded',
+        metadata: {},
+      });
+      const refund = { status, paymentId, amount: 1000 };
+      const refundPayment = jest
+        .spyOn(paymentGateway, 'refundPayment')
+        .mockResolvedValue(refund);
+
+      const result = service.cancelPayment(paymentId);
+      if (status === 'failed' || status === 'canceled')
+        await expect(result).rejects.toBeInstanceOf(BadGatewayException);
+      else await expect(result).resolves.toEqual(refund);
+      expect(refundPayment).toHaveBeenCalledWith(paymentId, 'refund-pi_paid');
+    },
+  );
 
   it('payment web hook should be defiend', async () => {
     const req = {
